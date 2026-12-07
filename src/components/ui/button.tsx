@@ -3,21 +3,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-all disabled:pointer-events-none disabled:opacity-50',
+  'apple-press inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'hs-btn-primary text-white',
-        secondary: 'bg-[#F4F6FA] text-[#0F172A] hover:bg-[#E6EAF0]',
+        default: 'hs-btn-primary text-primary-foreground',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-border/70',
         outline:
-          'border border-[#E6EAF0] bg-white text-[#0F172A] hover:border-[#2D73DB]/50 hover:text-[#2D73DB]',
-        ghost: 'text-[#475569] hover:bg-[#F4F6FA] hover:text-[#0F172A]',
-        white: 'bg-white text-[#1D4ED8] shadow-xs hover:-translate-y-0.5',
+          'border border-border bg-card text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-primary/45 hover:text-primary',
+        ghost: 'text-slate-600 hover:bg-secondary hover:text-foreground',
+        destructive:
+          'bg-destructive text-destructive-foreground shadow-[0_4px_12px_rgba(209,59,56,0.22)] hover:brightness-95',
+        white:
+          'bg-card text-[#1D4ED8] shadow-[0_2px_10px_rgba(15,23,42,0.08)] hover:bg-white/95',
       },
       size: {
-        default: 'h-9 px-4 text-[13px]',
-        sm: 'h-8 px-3 text-[12px]',
-        icon: 'size-8',
+        default: 'h-9 px-3.5 text-[12px]',
+        sm: 'h-8 px-3 text-[11.5px]',
+        icon: 'size-8.5',
       },
     },
     defaultVariants: {

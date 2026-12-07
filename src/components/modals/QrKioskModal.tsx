@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { QrScanEvent } from '@/types/attendance';
 import { buildStationQrPayload, cn, generateRandomQrToken } from '@/lib/utils';
 
@@ -183,44 +185,41 @@ export const QrKioskModal: React.FC = () => {
 
         {/* Right Controls & Student Phone Scan Trigger */}
         <div className="flex flex-col justify-between gap-4 md:col-span-6">
-          <div>
-            <label
-              htmlFor="kiosk-station-select"
-              className="mb-1.5 block text-[12px] font-medium text-[#64748B]"
-            >
-              Station Screen Location
-            </label>
+          <Field>
+            <FieldLabel htmlFor="kiosk-station-select">Station Screen Location</FieldLabel>
             <Select value={selectedStationId} onValueChange={setSelectedStationId}>
               <SelectTrigger
                 id="kiosk-station-select"
-                className="h-9 w-full rounded-[12px] border-[#E6EAF0] bg-white text-[13px] font-medium text-[#0F172A]"
+                className="h-9 w-full rounded-[12px] text-[13px] font-medium"
               >
                 <SelectValue placeholder="Select station" />
               </SelectTrigger>
               <SelectContent>
-                {stations.map((st) => (
-                  <SelectItem key={st.id} value={st.id}>
-                    {st.name} · {st.qrMode} ({st.status})
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {stations.map((st) => (
+                    <SelectItem key={st.id} value={st.id}>
+                      {st.name} · {st.qrMode} ({st.status})
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
           <div className="flex-1">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-[12.5px] font-semibold text-[#0F172A]">
+              <p className="text-[12.5px] font-semibold text-foreground">
                 Simulate Student App Scan
               </p>
-              <span className="text-[11px] text-[#64748B]">One-click demo</span>
+              <span className="text-[11px] text-muted-foreground">One-click demo</span>
             </div>
-            <div className="max-h-[215px] space-y-2 overflow-y-auto pr-1">
+            <div className="flex max-h-[215px] flex-col gap-2 overflow-y-auto pr-1">
               {students.slice(0, 7).map((st) => (
                 <button
                   key={st.id}
                   type="button"
                   onClick={() => triggerKioskScan(st.studentCode)}
-                  className="flex w-full items-center justify-between rounded-[14px] border border-[#E6EAF0] bg-white px-3 py-2 text-left transition-all hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
+                  className="apple-press flex w-full items-center justify-between rounded-[14px] border border-border bg-card px-3 py-2 text-left transition-colors hover:border-primary/45 hover:bg-secondary/50"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <PortraitAvatar seed={st.portraitSeed} name={st.name} size="sm" />

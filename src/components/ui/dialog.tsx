@@ -15,7 +15,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'hs-overlay-anim fixed inset-0 z-50 bg-[#0F172A]/25 backdrop-blur-[2px]',
+      'hs-overlay-anim fixed inset-0 z-50 bg-[#0F172A]/28 backdrop-blur-[6px]',
       className
     )}
     {...props}
@@ -36,8 +36,8 @@ export const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         variant === 'fullscreen'
-          ? 'hs-overlay-anim fixed inset-0 z-50 flex h-dvh w-screen flex-col justify-between overflow-y-auto bg-[#F3F5F8] p-5 text-[#0F172A] focus:outline-none sm:p-8'
-          : 'hs-dialog-anim fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[22px] border border-[#E6EAF0] bg-white p-6 shadow-[0_20px_50px_rgba(15,23,42,0.14)] focus:outline-none',
+          ? 'hs-overlay-anim fixed inset-0 z-50 flex h-dvh w-screen flex-col justify-between overflow-y-auto bg-background p-5 text-foreground focus:outline-none sm:p-8'
+          : 'hs-dialog-anim fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[24px] border border-white/90 bg-white/95 p-6 text-foreground shadow-[0_24px_60px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl focus:outline-none',
         className
       )}
       {...props}
@@ -46,9 +46,9 @@ export const DialogContent = React.forwardRef<
       {showCloseButton && (
         <DialogPrimitive.Close
           aria-label="Close dialog"
-          className="absolute top-5 right-5 flex h-8 w-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#475569] transition-colors hover:bg-[#EFF3F9] hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#2D73DB] focus-visible:outline-none"
+          className="apple-press absolute top-5 right-5 flex size-8 items-center justify-center rounded-full border border-border bg-secondary text-muted-foreground transition-colors hover:bg-border/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <X className="h-4 w-4" />
+          <X className="size-4" />
         </DialogPrimitive.Close>
       )}
     </DialogPrimitive.Content>
@@ -77,7 +77,7 @@ export const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-[18px] font-semibold tracking-[-0.015em] text-[#0F172A]', className)}
+    className={cn('apple-heading text-[18px] font-semibold text-foreground', className)}
     {...props}
   />
 ));
@@ -89,7 +89,7 @@ export const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-[13px] text-[#64748B]', className)}
+    className={cn('text-[13px] text-muted-foreground', className)}
     {...props}
   />
 ));

@@ -4,9 +4,9 @@ export type NavPage =
   | 'stations'
   | 'attendance'
   | 'recap'
-  | 'insights';
+  | 'leaves';
 
-export type PresenceState = 'Check-In' | 'Check-Out' | 'Absent';
+export type PresenceState = 'Check-In' | 'Absent';
 
 export type AttendanceStatus =
   | 'Punctual'
@@ -19,12 +19,20 @@ export type StudentStatus = 'Active' | 'Suspended' | 'Graduated';
 
 export type StationStatus = 'Online' | 'Degraded' | 'Offline';
 
-export type ClassGroup =
-  | 'Grade 10 · Science'
-  | 'Grade 11 · Science'
-  | 'Grade 11 · Arts'
-  | 'Grade 12 · Science'
-  | 'Grade 12 · Social';
+export type ClassGroup = string;
+
+export interface SchoolClass {
+  id: string;
+  name: string;
+  shortLabel: string;
+  homeroomTeacher: string;
+  room: string;
+}
+
+export interface BellSchedule {
+  startTimeMin: number;
+  graceMinutes: number;
+}
 
 export interface Student {
   id: string;
@@ -33,12 +41,14 @@ export interface Student {
   homeroom: string;
   classGroup: ClassGroup;
   email: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  parentNotifiedAt?: string;
   portraitSeed: number;
   accountStatus: StudentStatus;
   allowedZones: string[];
   presence: PresenceState;
   checkInTime: string;
-  checkOutTime: string;
   status: AttendanceStatus;
   notes: string;
   lastStation: string;
@@ -59,7 +69,7 @@ export interface QrStation {
   status: StationStatus;
   latencyMs: number;
   scansToday: number;
-  directionMode: 'Bidirectional' | 'Entry Gate' | 'Exit Gate';
+  directionMode: 'Entry Gate';
 }
 
 export interface QrScanEvent {
@@ -73,7 +83,7 @@ export interface QrScanEvent {
   stationId: string;
   stationName: string;
   zone: string;
-  direction: 'Check-In' | 'Check-Out' | 'Denied';
+  direction: 'Check-In' | 'Denied';
   scanMethod: 'Mobile App' | 'Classroom Kiosk';
   result:
     | 'Granted'
@@ -97,22 +107,10 @@ export interface LeaveRequest {
   approvalStatus: 'Pending' | 'Approved' | 'Declined';
 }
 
-export interface InsightSlide {
-  id: string;
-  metric: string;
-  subtitle: string;
-  description: string;
-  category: 'Forecast' | 'Stations' | 'Attendance';
-  ctaLabel: string;
-  targetPage: NavPage;
-}
-
 export interface MonthlyTrendPoint {
   month: string;
   avgCheckInMin: number;
-  avgCheckOutMin: number;
   checkInLabel: string;
-  checkOutLabel: string;
 }
 
 export interface WeekdayRatePoint {

@@ -8,7 +8,7 @@ export const ToggleGroup = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToggleGroupPrimitive.Root
     ref={ref}
-    className={cn('inline-flex items-center gap-1 rounded-full bg-[#F4F6FA] p-1', className)}
+    className={cn('inline-flex items-center gap-1 rounded-full bg-secondary p-1', className)}
     {...props}
   />
 ));
@@ -21,7 +21,7 @@ export const ToggleGroupItem = React.forwardRef<
   <ToggleGroupPrimitive.Item
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center rounded-full px-3 py-1 text-[12px] font-medium text-[#475569] transition-all hover:text-[#0F172A] data-[state=on]:bg-white data-[state=on]:text-[#0F172A] data-[state=on]:shadow-xs',
+      'apple-press inline-flex items-center justify-center rounded-full px-3 py-1 text-[12px] font-medium text-muted-foreground transition-all hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-[0_2px_6px_rgba(15,23,42,0.06)]',
       className
     )}
     {...props}

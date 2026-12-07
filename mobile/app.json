@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "HelloSense",
+    "slug": "HelloSense",
+    "scheme": "hellosense",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "HelloSense memerlukan akses kamera untuk memindai QR Code presensi.",
+        "NSPhotoLibraryUsageDescription": "HelloSense memerlukan akses galeri untuk melampirkan bukti izin atau surat sakit."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#EFF6FF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Izinkan HelloSense mengakses kamera untuk scan QR absensi."
+        }
+      ]
+    ]
+  }
+}

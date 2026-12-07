@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Gauge } from 'lucide-react';
 import { WEEKDAY_ON_TIME } from '@/data/seedData';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
+import { RollingNumber } from '@/components/ui/RollingNumber';
 
 interface OnTimeSparklineProps {
   onTimePercent?: number;
@@ -48,20 +50,24 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
   }, []);
 
   return (
-    <section className="hs-card flex h-full flex-col justify-between p-5 sm:p-6">
-      <CardIconHeader
-        icon={<Gauge className="h-4 w-4" />}
-        title="On-Time Rate"
-        subtitle="Measures how many check-ins happened on schedule"
-      />
+    <Card className="flex h-full flex-col justify-between">
+      <CardHeader>
+        <CardIconHeader
+          icon={<Gauge />}
+          title="On-Time Rate"
+          subtitle="Measures how many check-ins happened on schedule"
+        />
+      </CardHeader>
 
-      <div className="mt-4">
+      <CardContent className="flex flex-1 flex-col justify-end pt-3">
         <div className="flex items-start">
           <div className="inline-flex items-start">
-            <span className="text-[38px] leading-none font-normal tracking-[-0.03em] text-[#0F172A] tabular-nums">
-              {onTimePercent}%
-            </span>
-            <span className="-mt-0.5 ml-2 inline-flex items-center rounded-full bg-[#0F172A] px-2.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+            <RollingNumber
+              value={onTimePercent}
+              suffix="%"
+              className="apple-display text-[34px] font-normal text-foreground"
+            />
+            <span className="-mt-0.5 ml-1.5 inline-flex items-center rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background tabular-nums">
               {deltaLabel}
             </span>
           </div>
@@ -137,8 +143,8 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
                     x={pt.x}
                     y={height - 4}
                     textAnchor="middle"
-                    fontSize="11"
-                    fontWeight={isSelected ? 700 : 500}
+                    fontSize="10.5"
+                    fontWeight={isSelected ? 600 : 400}
                     fill={isSelected ? '#2D73DB' : '#64748B'}
                   >
                     {pt.day}
@@ -148,7 +154,7 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
             })}
           </svg>
         </div>
-      </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 };

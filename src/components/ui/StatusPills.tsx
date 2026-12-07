@@ -8,14 +8,13 @@ export const PresencePill: React.FC<{ presence: PresenceState; className?: strin
 }) => {
   const styles: Record<PresenceState, string> = {
     'Check-In': 'bg-[#0D8A5A] text-white',
-    'Check-Out': 'bg-[#475569] text-white',
     Absent: 'bg-[#D13B38] text-white',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold leading-tight tracking-[0.01em] whitespace-nowrap',
+        'inline-flex items-center rounded-full px-2 py-[2px] text-[9.5px] font-medium leading-tight tracking-[0.01em] whitespace-nowrap',
         styles[presence],
         className
       )}
@@ -40,7 +39,7 @@ export const AttendanceStatusPill: React.FC<{
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-medium leading-none whitespace-nowrap',
+        'inline-flex items-center rounded-full px-2.5 py-[5px] text-[10.5px] font-medium leading-none whitespace-nowrap',
         styles[status],
         className
       )}
@@ -63,7 +62,7 @@ export const StudentStatusPill: React.FC<{ status: StudentStatus; className?: st
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+        'inline-flex items-center rounded-full px-2.5 py-[3px] text-[10.5px] font-medium whitespace-nowrap',
         styles[status],
         className
       )}
@@ -86,7 +85,7 @@ export const StationStatusPill: React.FC<{ status: StationStatus; className?: st
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
+        'inline-flex items-center rounded-full px-2.5 py-[3px] text-[10.5px] font-medium whitespace-nowrap',
         styles[status],
         className
       )}

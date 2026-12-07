@@ -1,6 +1,32 @@
-import { AttendanceStatus, LeaveRequest, QrScanEvent, QrStation, Student } from '@/types/attendance';
+import {
+  AttendanceStatus,
+  BellSchedule,
+  LeaveRequest,
+  QrScanEvent,
+  QrStation,
+  Student,
+} from '@/types/attendance';
 
-function parseClockMinutes(clock: string): number | null {
+export function deriveClassShortLabel(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return 'Class';
+  const gradeMatch = cleaned.match(/(\d{1,2})/);
+  const parts = cleaned.split(/[·\-–/]/).map((p) => p.trim()).filter(Boolean);
+  if (gradeMatch && parts.length > 1) {
+    const suffix = parts[1].replace(/[^A-Za-z0-9]/g, '').slice(0, 3);
+    return `${gradeMatch[1]}·${suffix || 'Cls'}`;
+  }
+  if (parts.length >= 2) {
+    return `${parts[0].slice(0, 4)}·${parts[1].slice(0, 3)}`;
+  }
+  return cleaned.slice(0, 6);
+}
+
+export function formatBellCutoffLabel(bell: BellSchedule): string {
+  return formatMinutesAsClock(bell.startTimeMin + bell.graceMinutes);
+}
+
+export function parseClockMinutes(clock: string): number | null {
   const match = clock.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
   if (!match) return null;
   let hours = Number(match[1]);
@@ -11,7 +37,7 @@ function parseClockMinutes(clock: string): number | null {
   return hours * 60 + minutes;
 }
 
-function formatMinutesAsClock(totalMinutes: number): string {
+export function formatMinutesAsClock(totalMinutes: number): string {
   const normalized = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h24 = Math.floor(normalized / 60);
   const mins = normalized % 60;
@@ -22,25 +48,17 @@ function formatMinutesAsClock(totalMinutes: number): string {
 
 export function computeAverageClockTimes(students: Student[]): {
   avgCheckInLabel: string;
-  avgCheckOutLabel: string;
 } {
   const checkInMins = students
     .map((s) => parseClockMinutes(s.checkInTime))
-    .filter((v): v is number => v !== null);
-  const checkOutMins = students
-    .map((s) => parseClockMinutes(s.checkOutTime))
     .filter((v): v is number => v !== null);
 
   const avgIn = checkInMins.length
     ? checkInMins.reduce((sum, m) => sum + m, 0) / checkInMins.length
     : 415; // 06:55 AM
-  const avgOut = checkOutMins.length
-    ? checkOutMins.reduce((sum, m) => sum + m, 0) / checkOutMins.length
-    : 909; // 03:09 PM
 
   return {
     avgCheckInLabel: formatMinutesAsClock(avgIn),
-    avgCheckOutLabel: formatMinutesAsClock(avgOut),
   };
 }
 
@@ -65,6 +83,7 @@ export function resolveStudentAttendanceStatus(
   }
 
   if (student.status === 'Sick Leave' || student.status === 'Excused') {
+    if (student.notes.includes('Marked by teacher')) return student.status;
     const anyLeave = leaveRequests.some((lv) => lv.studentId === student.id);
     if (!anyLeave) return student.status;
   }
@@ -220,7 +239,7 @@ export function computeRecapSummary(
   };
 }
 
-export function computeCampusSnapshot(
+export function computeSchoolSnapshot(
   students: Student[],
   leaveRequests: LeaveRequest[],
   stations: QrStation[],
@@ -230,13 +249,12 @@ export function computeCampusSnapshot(
   const activeStudents = students.filter((s) => s.accountStatus === 'Active').length;
   const suspendedStudents = students.filter((s) => s.accountStatus === 'Suspended').length;
   const checkedInCount = students.filter((s) => s.presence === 'Check-In').length;
-  const checkedOutCount = students.filter((s) => s.presence === 'Check-Out').length;
-  const presentTodayCount = checkedInCount + checkedOutCount;
+  const presentTodayCount = checkedInCount;
   const absentCount = students.filter((s) => s.presence === 'Absent').length;
   const alphaStudentsCount = students.filter(
     (s) => resolveStudentAttendanceStatus(s, leaveRequests) === 'Alpha'
   ).length;
-  const onCampusPct = totalStudents ? Math.round((checkedInCount / totalStudents) * 100) : 0;
+  const atSchoolPct = totalStudents ? Math.round((checkedInCount / totalStudents) * 100) : 0;
 
   const presentOrChecked = students.filter((s) => s.presence !== 'Absent');
   const punctualCount = presentOrChecked.filter(
@@ -257,7 +275,7 @@ export function computeCampusSnapshot(
     ? Math.min(35, Math.max(4, Math.round((totalLateOrAbsent / totalStudents) * 40)))
     : 12;
 
-  const { avgCheckInLabel, avgCheckOutLabel } = computeAverageClockTimes(students);
+  const { avgCheckInLabel } = computeAverageClockTimes(students);
   const recap = computeRecapSummary(students, leaveRequests, 10, 'range');
 
   return {
@@ -265,18 +283,54 @@ export function computeCampusSnapshot(
     activeStudents,
     suspendedStudents,
     checkedInCount,
-    checkedOutCount,
     presentTodayCount,
     absentCount,
     alphaStudentsCount,
-    onCampusPct,
+    atSchoolPct,
     onTimeRatePct,
     totalScansToday,
     deniedCount,
     pendingLeavesCount,
     riskPct,
     avgCheckInLabel,
-    avgCheckOutLabel,
     recap,
   };
+}
+
+export interface StudentRiskSignal {
+  student: Student;
+  severity: 'High' | 'Medium';
+  reasons: string[];
+  attendanceRate: number;
+}
+
+export function computeAtRiskStudents(
+  students: Student[],
+  leaveRequests: LeaveRequest[]
+): StudentRiskSignal[] {
+  const results: StudentRiskSignal[] = [];
+
+  for (const st of students) {
+    const resolved = resolveStudentAttendanceStatus(st, leaveRequests);
+    const attendanceRate = Math.min(100, Math.round((st.presentDays / 10) * 100));
+    const reasons: string[] = [];
+
+    if (st.accountStatus === 'Suspended') reasons.push('Account suspended');
+    if (resolved === 'Alpha') reasons.push('Unexcused Alpha today');
+    if (st.lateCountMonth >= 2) reasons.push(`${st.lateCountMonth} late arrivals this month`);
+    if (attendanceRate < 85) reasons.push(`${attendanceRate}% attendance (<85%)`);
+
+    if (reasons.length > 0) {
+      const severity: 'High' | 'Medium' =
+        resolved === 'Alpha' || st.accountStatus === 'Suspended' || attendanceRate < 75 || st.lateCountMonth >= 3
+          ? 'High'
+          : 'Medium';
+      results.push({ student: st, severity, reasons, attendanceRate });
+    }
+  }
+
+  return results.sort((a, b) => {
+    if (a.severity !== b.severity) return a.severity === 'High' ? -1 : 1;
+    return a.attendanceRate - b.attendanceRate;
+  });
 }

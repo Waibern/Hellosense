@@ -72,7 +72,7 @@ export const FontPreviewPill: React.FC = () => {
             </button>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             {FONT_OPTIONS.map((opt) => {
               const selected = opt.id === fontId;
               return (
@@ -81,7 +81,7 @@ export const FontPreviewPill: React.FC = () => {
                   type="button"
                   onClick={() => setFontId(opt.id)}
                   className={cn(
-                    'flex w-full items-center justify-between rounded-[14px] border px-3 py-2 text-left transition-colors',
+                    'apple-press flex w-full items-center justify-between rounded-[14px] border px-3 py-2 text-left transition-colors',
                     selected
                       ? 'border-[#2D73DB] bg-[#EFF6FF]'
                       : 'border-[#E6EAF0] bg-white hover:bg-[#F8FAFC]'

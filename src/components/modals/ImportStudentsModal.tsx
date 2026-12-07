@@ -1,0 +1,206 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { FileSpreadsheet, Upload } from 'lucide-react';
+import { AddStudentInput, useAttendance } from '@/context/AttendanceContext';
+import { DialogShell } from '@/components/ui/DialogShell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+const SAMPLE_CSV = `Clara Jensen, Grade 12 · Science, clara.jensen@school.edu, Sarah Jensen, (555) 210-3344
+Noah Takahashi, Grade 11 · Science, noah.t@school.edu, Kenji Takahashi, (555) 614-9021
+Aria Morales, Grade 11 · Arts, aria.morales@school.edu, Rosa Morales, (555) 774-1830`;
+
+export const ImportStudentsModal: React.FC = () => {
+  const {
+    importStudentsModalOpen,
+    setImportStudentsModalOpen,
+    classes,
+    importStudentsBatch,
+  } = useAttendance();
+
+  const [rawText, setRawText] = useState(SAMPLE_CSV);
+  const [defaultClass, setDefaultClass] = useState<string>(
+    classes[0]?.name ?? 'Grade 12 · Science'
+  );
+
+  useEffect(() => {
+    if (classes.length && !classes.some((c) => c.name === defaultClass)) {
+      setDefaultClass(classes[0].name);
+    }
+  }, [classes, defaultClass]);
+
+  const parsedRows = useMemo<AddStudentInput[]>(() => {
+    const classNames = classes.map((c) => c.name);
+    const lines = rawText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const results: AddStudentInput[] = [];
+    for (const line of lines) {
+      const cols = line.split(',').map((c) => c.trim());
+      const name = cols[0];
+      if (!name || name.toLowerCase() === 'name') continue;
+
+      const matchedClass = cols[1]
+        ? classNames.find((cn) => cn.toLowerCase() === cols[1].toLowerCase()) ??
+          classNames.find((cn) => cn.toLowerCase().includes(cols[1].toLowerCase())) ??
+          defaultClass
+        : defaultClass;
+
+      const email =
+        cols[2] && cols[2].includes('@')
+          ? cols[2]
+          : `${name.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@school.edu`;
+
+      results.push({
+        name,
+        classGroup: matchedClass,
+        homeroom: matchedClass,
+        email,
+        allowedZones: ['Main Gate'],
+        guardianName: cols[3] || undefined,
+        guardianPhone: cols[4] || undefined,
+      });
+    }
+    return results;
+  }, [rawText, classes, defaultClass]);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setRawText(reader.result);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleImport = () => {
+    const count = importStudentsBatch(parsedRows);
+    if (count > 0) {
+      setImportStudentsModalOpen(false);
+    }
+  };
+
+  return (
+    <DialogShell
+      open={importStudentsModalOpen}
+      onOpenChange={setImportStudentsModalOpen}
+      title="Batch Import Students (CSV)"
+      description="Paste comma-separated rows (Name, Class, Email, Guardian, Phone) or upload a .csv file."
+      maxWidthClass="max-w-2xl"
+    >
+      <FieldGroup>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Field className="flex-row items-center gap-2">
+            <FieldLabel className="shrink-0">Fallback Class:</FieldLabel>
+            <Select value={defaultClass} onValueChange={setDefaultClass}>
+              <SelectTrigger className="h-8 w-[180px] text-[12px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {classes.map((c) => (
+                    <SelectItem key={c.id} value={c.name}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+
+          <label className="apple-press inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] font-medium text-foreground transition-colors hover:border-primary/45 hover:text-primary">
+            <Upload className="size-3.5" />
+            Load .csv file
+            <input
+              type="file"
+              accept=".csv,.txt"
+              onChange={handleFileUpload}
+              className="sr-only"
+            />
+          </label>
+        </div>
+
+        <Textarea
+          value={rawText}
+          onChange={(e) => setRawText(e.target.value)}
+          rows={4}
+          aria-label="CSV student lines"
+          placeholder="Name, Class, Email, Guardian Name, Guardian Phone"
+          className="bg-secondary/50 font-mono text-[12px]"
+        />
+
+        <div className="rounded-[16px] border border-border bg-card p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
+              <FileSpreadsheet className="size-3.5 text-primary" />
+              Preview Ready
+            </span>
+            <Badge variant="cobalt">{parsedRows.length} students</Badge>
+          </div>
+
+          <ScrollArea className="max-h-[140px]">
+            {parsedRows.length === 0 ? (
+              <Empty className="py-5">
+                <EmptyHeader>
+                  <EmptyMedia>
+                    <FileSpreadsheet />
+                  </EmptyMedia>
+                  <EmptyTitle>Enter at least one student name to preview</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <div className="divide-y divide-border/60">
+                {parsedRows.map((row, idx) => (
+                  <div
+                    key={`${row.name}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-[12px]"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-medium text-foreground">{row.name}</span>
+                      <span className="ml-2 text-[11px] text-muted-foreground">{row.email}</span>
+                    </div>
+                    <Badge variant="secondary">{row.classGroup}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setImportStudentsModalOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button type="button" onClick={handleImport} disabled={parsedRows.length === 0}>
+            Import {parsedRows.length} Student{parsedRows.length === 1 ? '' : 's'}
+          </Button>
+        </div>
+      </FieldGroup>
+    </DialogShell>
+  );
+};

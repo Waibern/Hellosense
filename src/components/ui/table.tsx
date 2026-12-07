@@ -14,7 +14,7 @@ export const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn('[&_tr]:border-b [&_tr]:border-[#F1F5F9]', className)} {...props} />
+  <thead ref={ref} className={cn('[&_tr]:border-b [&_tr]:border-border/70', className)} {...props} />
 ));
 TableHeader.displayName = 'TableHeader';
 
@@ -22,7 +22,7 @@ export const TableBody = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <tbody ref={ref} className={cn('divide-y divide-[#F1F5F9]', className)} {...props} />
+  <tbody ref={ref} className={cn('divide-y divide-border/60', className)} {...props} />
 ));
 TableBody.displayName = 'TableBody';
 
@@ -32,7 +32,7 @@ export const TableRow = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <tr
     ref={ref}
-    className={cn('transition-colors hover:bg-[#F8FAFC]', className)}
+    className={cn('transition-colors duration-150 hover:bg-secondary/65', className)}
     {...props}
   />
 ));
@@ -44,7 +44,10 @@ export const TableHead = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <th
     ref={ref}
-    className={cn('px-4 py-3 text-[12px] font-medium text-[#64748B] first:pl-0 last:pr-0', className)}
+    className={cn(
+      'px-3 py-2.5 text-[11px] font-medium tracking-[0.01em] whitespace-nowrap text-muted-foreground first:pl-0 last:pr-0',
+      className
+    )}
     {...props}
   />
 ));
@@ -56,7 +59,7 @@ export const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn('px-4 py-3.5 align-middle first:pl-0 last:pr-0', className)}
+    className={cn('px-3 py-3 align-middle first:pl-0 last:pr-0', className)}
     {...props}
   />
 ));

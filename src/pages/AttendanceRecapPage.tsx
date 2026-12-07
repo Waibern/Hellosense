@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { differenceInCalendarDays, format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import {
   Calendar as CalendarIcon,
   CalendarCheck2,
+  Check,
+  CheckCheck,
   Download,
   Eye,
   FileSpreadsheet,
@@ -22,6 +24,14 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
@@ -49,10 +59,13 @@ type DatePickerMode = 'single' | 'range';
 export const AttendanceRecapPage: React.FC = () => {
   const {
     students,
+    classes,
     leaveRequests,
     events,
     globalSearch,
     updateLeaveStatus,
+    approveRecap,
+    approveAllVerifiedRecaps,
   } = useAttendance();
 
   const [pickerMode, setPickerMode] = useState<DatePickerMode>('range');
@@ -63,9 +76,16 @@ export const AttendanceRecapPage: React.FC = () => {
   });
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [filterTab, setFilterTab] = useState<RecapFilterTab>('all');
+  const [classFilter, setClassFilter] = useState<string>('All');
   const [detailStudentId, setDetailStudentId] = useState<string | null>(null);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [breakdownTab, setBreakdownTab] = useState<BreakdownTab>('attendance');
+
+  useEffect(() => {
+    if (classFilter !== 'All' && !classes.some((c) => c.name === classFilter)) {
+      setClassFilter('All');
+    }
+  }, [classes, classFilter]);
 
   const scheduledDays = useMemo(() => {
     if (pickerMode === 'single') return 1;
@@ -84,9 +104,25 @@ export const AttendanceRecapPage: React.FC = () => {
     return `${format(dateRange.from, 'dd MMM')} – ${format(dateRange.to, 'dd MMM yyyy')}`;
   }, [pickerMode, singleDate, dateRange]);
 
+  const scopedStudents = useMemo(
+    () =>
+      classFilter === 'All'
+        ? students
+        : students.filter((s) => s.classGroup === classFilter),
+    [students, classFilter]
+  );
+
+  const scopedLeaves = useMemo(
+    () =>
+      classFilter === 'All'
+        ? leaveRequests
+        : leaveRequests.filter((lv) => lv.classGroup === classFilter),
+    [leaveRequests, classFilter]
+  );
+
   const recapData = useMemo(
-    () => computeRecapSummary(students, leaveRequests, scheduledDays, pickerMode),
-    [students, leaveRequests, scheduledDays, pickerMode]
+    () => computeRecapSummary(scopedStudents, scopedLeaves, scheduledDays, pickerMode),
+    [scopedStudents, scopedLeaves, scheduledDays, pickerMode]
   );
   const studentStats = recapData.rows;
   const summary = recapData;
@@ -107,6 +143,11 @@ export const AttendanceRecapPage: React.FC = () => {
       );
     });
   }, [studentStats, filterTab, globalSearch]);
+
+  const unapprovedVerifiedCount = useMemo(
+    () => studentStats.filter((r) => r.st.recapStatus === 'QR Verified').length,
+    [studentStats]
+  );
 
   const selectedDetail = useMemo(
     () => studentStats.find((r) => r.st.id === detailStudentId) ?? null,
@@ -163,7 +204,7 @@ export const AttendanceRecapPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       {/* Top KPI Row: Attendance Rate, Excused %, Sick %, Approved Recap */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <Card
@@ -189,7 +230,7 @@ export const AttendanceRecapPage: React.FC = () => {
               <Badge variant="softSuccess">Details</Badge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2.5">
+          <CardContent className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
               <span className="text-[32px] leading-none font-medium text-[#0D8A5A] tabular-nums">
                 {summary.attendanceRate}%
@@ -225,7 +266,7 @@ export const AttendanceRecapPage: React.FC = () => {
               <Badge variant="outline">{summary.excusedCount} requests</Badge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2.5">
+          <CardContent className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
               <span className="text-[32px] leading-none font-medium text-[#2D73DB] tabular-nums">
                 {summary.excusedRate}%
@@ -264,7 +305,7 @@ export const AttendanceRecapPage: React.FC = () => {
               <Badge variant="softDestructive">{summary.sickCount} requests</Badge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2.5">
+          <CardContent className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
               <span className="text-[32px] leading-none font-medium text-[#D13B38] tabular-nums">
                 {summary.sickRate}%
@@ -288,7 +329,7 @@ export const AttendanceRecapPage: React.FC = () => {
           <div className="relative z-10 mt-3 flex flex-wrap items-end justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[32px] leading-none font-normal tabular-nums">
-                {students.length}
+                {scopedStudents.length}
               </p>
               <p className="mt-1.5 text-[12px] text-white/85">{periodLabel}</p>
             </div>
@@ -323,6 +364,30 @@ export const AttendanceRecapPage: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              {/* Class Filter */}
+              <Select value={classFilter} onValueChange={setClassFilter}>
+                <SelectTrigger
+                  aria-label="Filter recap by class"
+                  className={
+                    classFilter !== 'All'
+                      ? 'h-8 w-[166px] border-[#93C5FD] bg-[#EFF6FF] text-[12px] font-medium text-[#1D4ED8]'
+                      : 'h-8 w-[150px] text-[12px]'
+                  }
+                >
+                  <SelectValue placeholder="All Classes" />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectGroup>
+                    <SelectItem value="All">All Classes</SelectItem>
+                    {classes.map((c) => (
+                      <SelectItem key={c.id} value={c.name}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
               {/* Mode Switch: Single Day vs Range */}
               <ToggleGroup
                 type="single"
@@ -442,11 +507,23 @@ export const AttendanceRecapPage: React.FC = () => {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={unapprovedVerifiedCount === 0}
+              onClick={approveAllVerifiedRecaps}
+              className="gap-1.5 text-[#0D8A5A] hover:border-[#0D8A5A]/50 hover:text-[#0D8A5A]"
+            >
+              <CheckCheck className="size-3.5" />
+              Approve Verified ({unapprovedVerifiedCount})
+            </Button>
           </div>
         </CardHeader>
 
         <CardContent>
-          <Table className="min-w-[780px]">
+          <Table className="min-w-[860px]">
             <TableHeader>
               <TableRow className="border-b border-[#F1F5F9] hover:bg-transparent">
                 <TableHead>Student</TableHead>
@@ -455,6 +532,7 @@ export const AttendanceRecapPage: React.FC = () => {
                 <TableHead>Sick</TableHead>
                 <TableHead>Alpha</TableHead>
                 <TableHead>Late Flags</TableHead>
+                <TableHead>Sign-Off</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
@@ -469,10 +547,10 @@ export const AttendanceRecapPage: React.FC = () => {
                     <div className="flex items-center gap-3">
                       <PortraitAvatar seed={row.st.portraitSeed} name={row.st.name} size="md" />
                       <div>
-                        <div className="text-[13px] font-semibold text-[#0F172A]">
+                        <div className="text-[12.5px] font-medium whitespace-nowrap text-[#0F172A]">
                           {row.st.name}
                         </div>
-                        <div className="text-[11px] text-[#64748B]">
+                        <div className="text-[10.5px] font-normal text-[#94A3B8]">
                           {row.st.classGroup}
                         </div>
                       </div>
@@ -524,19 +602,47 @@ export const AttendanceRecapPage: React.FC = () => {
                     )}
                   </TableCell>
 
-                  <TableCell className="text-[13px] text-[#475569] tabular-nums">
+                  <TableCell className="text-[12px] font-normal text-[#475569] tabular-nums">
                     {row.st.lateCountMonth} this mo
                   </TableCell>
 
-                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setDetailStudentId(row.st.id)}
+                  <TableCell>
+                    <Badge
+                      variant={
+                        row.st.recapStatus === 'Approved'
+                          ? 'softSuccess'
+                          : row.st.recapStatus === 'QR Verified'
+                          ? 'cobalt'
+                          : 'warning'
+                      }
                     >
-                      <Eye className="size-3.5" />
-                      Detail
-                    </Button>
+                      {row.st.recapStatus}
+                    </Badge>
+                  </TableCell>
+
+                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex items-center gap-1.5">
+                      {row.st.recapStatus !== 'Approved' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => approveRecap(row.st.id)}
+                          className="h-7.5 border-[#A7F3D0] bg-[#ECFDF5] px-2.5 text-[11px] font-semibold text-[#047857] hover:bg-[#0D8A5A] hover:text-white"
+                        >
+                          <Check className="size-3" />
+                          Approve
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDetailStudentId(row.st.id)}
+                        className="h-7.5 px-2.5 text-[11px]"
+                      >
+                        <Eye className="size-3.5" />
+                        Detail
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -616,7 +722,7 @@ export const AttendanceRecapPage: React.FC = () => {
                   </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="summary" className="mt-4 space-y-3">
+                <TabsContent value="summary" className="mt-4 flex flex-col gap-3">
                   <div className="rounded-[16px] border border-[#E6EAF0] bg-white p-4 text-[13px]">
                     <div className="flex justify-between py-1.5">
                       <span className="text-[#64748B]">Student ID</span>
@@ -659,6 +765,16 @@ export const AttendanceRecapPage: React.FC = () => {
                       </span>
                     </div>
                   </div>
+                  {selectedDetail.st.recapStatus !== 'Approved' && (
+                    <Button
+                      type="button"
+                      className="w-full"
+                      onClick={() => approveRecap(selectedDetail.st.id)}
+                    >
+                      <Check className="size-4" />
+                      Approve Student Recap
+                    </Button>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="leave" className="mt-4 flex-1 overflow-hidden">
@@ -668,7 +784,7 @@ export const AttendanceRecapPage: React.FC = () => {
                         No excused or sick leave records for this period.
                       </p>
                     ) : (
-                      <div className="space-y-2.5">
+                      <div className="flex flex-col gap-2.5">
                         {selectedDetail.stLeaves.map((lv) => (
                           <div
                             key={lv.id}
@@ -786,7 +902,7 @@ export const AttendanceRecapPage: React.FC = () => {
 
             <TabsContent value="attendance" className="mt-4 flex-1 overflow-hidden">
               <ScrollArea className="h-[420px] pr-3">
-                <div className="space-y-2.5">
+                <div className="flex flex-col gap-2.5">
                   {studentStats.map((r) => (
                     <button
                       key={r.st.id}
@@ -819,7 +935,7 @@ export const AttendanceRecapPage: React.FC = () => {
 
             <TabsContent value="excused" className="mt-4 flex-1 overflow-hidden">
               <ScrollArea className="h-[420px] pr-3">
-                <div className="space-y-2.5">
+                <div className="flex flex-col gap-2.5">
                   {leaveRequests
                     .filter((lv) => lv.leaveType !== 'Sick Leave')
                     .map((lv) => (
@@ -845,7 +961,7 @@ export const AttendanceRecapPage: React.FC = () => {
 
             <TabsContent value="sick" className="mt-4 flex-1 overflow-hidden">
               <ScrollArea className="h-[420px] pr-3">
-                <div className="space-y-2.5">
+                <div className="flex flex-col gap-2.5">
                   {leaveRequests
                     .filter((lv) => lv.leaveType === 'Sick Leave')
                     .map((lv) => (

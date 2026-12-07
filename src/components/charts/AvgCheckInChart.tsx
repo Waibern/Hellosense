@@ -1,34 +1,68 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ArrowDownToLine } from 'lucide-react';
+import { ArrowDownToLine, BellRing, ChevronDown } from 'lucide-react';
+import { useAttendance } from '@/context/AttendanceContext';
 import { MONTHLY_TRENDS_30D, MONTHLY_TRENDS_6M } from '@/data/seedData';
+import { formatBellCutoffLabel } from '@/lib/attendanceMetrics';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
+import { RollingNumber } from '@/components/ui/RollingNumber';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
 interface AvgCheckInChartProps {
   avgCheckInLabel?: string;
-  avgCheckOutLabel?: string;
+  checkedInLabel?: string;
+  className?: string;
 }
 
+const START_TIME_OPTIONS = [
+  { label: '06:30 AM', min: 390 },
+  { label: '06:45 AM', min: 405 },
+  { label: '07:00 AM', min: 420 },
+  { label: '07:15 AM', min: 435 },
+  { label: '07:30 AM', min: 450 },
+  { label: '08:00 AM', min: 480 },
+];
+
+const GRACE_OPTIONS = [0, 5, 10, 15];
+
 export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
-  avgCheckInLabel = '06:55 AM',
-  avgCheckOutLabel = '03:09 PM',
+  avgCheckInLabel = '06:53 AM',
+  checkedInLabel,
+  className,
 }) => {
+  const { bellSchedule, updateBellSchedule } = useAttendance();
   const [range, setRange] = useState<'6m' | '30d'>('6m');
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [draftStartMin, setDraftStartMin] = useState<number>(bellSchedule.startTimeMin);
+  const [draftGrace, setDraftGrace] = useState<number>(bellSchedule.graceMinutes);
+  const [recalcToday, setRecalcToday] = useState(true);
 
   const data = range === '6m' ? MONTHLY_TRENDS_6M : MONTHLY_TRENDS_30D;
   const defaultIdx = range === '6m' ? 4 : 3;
   const [activeIndex, setActiveIndex] = useState<number>(defaultIdx);
 
   const safeIdx = Math.min(activeIndex, data.length - 1);
-
   const [inTime, inPeriod] = avgCheckInLabel.split(' ');
-  const [outTime, outPeriod] = avgCheckOutLabel.split(' ');
+  const cutoffLabel = formatBellCutoffLabel(bellSchedule);
 
   const svgWidth = 360;
   const svgHeight = 148;
@@ -48,7 +82,6 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
         data.length === 1
           ? padLeft + plotW / 2
           : padLeft + (idx / (data.length - 1)) * plotW;
-      // Lower minutes (earlier arrival) sit slightly lower/higher consistently; invert so earlier arrival trends nicely upward or matches reference curve shape
       const norm = (maxVal - point.avgCheckInMin) / Math.max(1, maxVal - minVal);
       const y = padTop + (1 - norm) * plotH;
       return { ...point, x, y, idx };
@@ -61,80 +94,214 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
 
   const activePoint = coords[safeIdx];
 
-  return (
-    <section className="hs-card flex h-full flex-col justify-between p-5 sm:p-6">
-      <CardIconHeader
-        icon={<ArrowDownToLine className="h-4 w-4" />}
-        title="Average Check-In/Out Time"
-        subtitle="Monitor daily attendance and track overall student punctuality trends."
-        rightSlot={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-medium text-[#475569] transition-colors hover:bg-[#F4F6FA] hover:text-[#0F172A]"
-              >
-                {range === '6m' ? 'Last 6 months' : 'Last 30 days'}
-                <ChevronDown className="h-3.5 w-3.5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[144px]">
-              <DropdownMenuItem
-                onSelect={() => {
-                  setRange('6m');
-                  setActiveIndex(4);
-                }}
-                className={cn(range === '6m' && 'bg-[#EFF6FF] text-[#2D73DB]')}
-              >
-                Last 6 months
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setRange('30d');
-                  setActiveIndex(3);
-                }}
-                className={cn(range === '30d' && 'bg-[#EFF6FF] text-[#2D73DB]')}
-              >
-                Last 30 days
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        }
-      />
+  const handleOpenPolicy = (open: boolean) => {
+    setPolicyOpen(open);
+    if (open) {
+      setDraftStartMin(bellSchedule.startTimeMin);
+      setDraftGrace(bellSchedule.graceMinutes);
+    }
+  };
 
-      <div className="mt-5 grid grid-cols-1 items-end gap-4 sm:grid-cols-12">
-        {/* Left Check-In / Check-Out Times */}
-        <div className="space-y-4 sm:col-span-5">
+  return (
+    <Card className={cn('flex h-full flex-col justify-between', className)}>
+      <CardHeader>
+        <CardIconHeader
+          icon={<ArrowDownToLine />}
+          title="Average Check-In Time"
+          subtitle="Monitor daily arrival times and configure late bell cutoff."
+          size="lg"
+          rightSlot={
+            <div className="flex items-center gap-1">
+              <Popover open={policyOpen} onOpenChange={handleOpenPolicy}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Configure bell cutoff and late grace"
+                    className="apple-press inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-2.5 py-1 text-[11px] font-medium text-foreground tabular-nums transition-colors hover:border-primary/45 hover:text-primary"
+                  >
+                    <BellRing className="size-3 text-primary" />
+                    <span>Cutoff {cutoffLabel}</span>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-72 rounded-[20px] p-4">
+                  <FieldGroup className="gap-3">
+                    <div>
+                      <p className="text-[13px] font-semibold text-foreground">
+                        Bell Schedule &amp; Grace Policy
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Scans after cutoff + grace are flagged as Late Check-in.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field>
+                        <FieldLabel>Bell Start</FieldLabel>
+                        <Select
+                          value={String(draftStartMin)}
+                          onValueChange={(v) => setDraftStartMin(Number(v))}
+                        >
+                          <SelectTrigger className="h-8 text-[11.5px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {START_TIME_OPTIONS.map((opt) => (
+                                <SelectItem key={opt.min} value={String(opt.min)}>
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+
+                      <Field>
+                        <FieldLabel>Grace Window</FieldLabel>
+                        <Select
+                          value={String(draftGrace)}
+                          onValueChange={(v) => setDraftGrace(Number(v))}
+                        >
+                          <SelectTrigger className="h-8 text-[11.5px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {GRACE_OPTIONS.map((g) => (
+                                <SelectItem key={g} value={String(g)}>
+                                  +{g} mins
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-[12px] border border-border bg-secondary/60 px-2.5 py-2">
+                      <span className="text-[11.5px] font-medium text-foreground">
+                        Re-evaluate today&apos;s logs
+                      </span>
+                      <Switch
+                        checked={recalcToday}
+                        onCheckedChange={setRecalcToday}
+                        aria-label="Re-evaluate today's check-ins"
+                      />
+                    </div>
+
+                    <div className="flex justify-end gap-1.5 pt-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPolicyOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          updateBellSchedule(
+                            { startTimeMin: draftStartMin, graceMinutes: draftGrace },
+                            recalcToday
+                          );
+                          setPolicyOpen(false);
+                        }}
+                      >
+                        Apply Cutoff
+                      </Button>
+                    </div>
+                  </FieldGroup>
+                </PopoverContent>
+              </Popover>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="apple-press inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  >
+                    {range === '6m' ? '6M' : '30D'}
+                    <ChevronDown className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-[144px]">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setRange('6m');
+                        setActiveIndex(4);
+                      }}
+                      className={cn(range === '6m' && 'bg-accent text-accent-foreground')}
+                    >
+                      Last 6 months
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setRange('30d');
+                        setActiveIndex(3);
+                      }}
+                      className={cn(range === '30d' && 'bg-accent text-accent-foreground')}
+                    >
+                      Last 30 days
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          }
+        />
+      </CardHeader>
+
+      <CardContent className="pt-4">
+        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-12">
+          <div className="flex flex-col gap-4 sm:col-span-5">
           <div>
             <div className="flex items-baseline gap-1 text-[#0F172A]">
-              <span className="text-[36px] leading-none font-normal tracking-[-0.03em] tabular-nums">
-                {inTime}
-              </span>
-              <span className="text-[12px] font-medium uppercase tracking-wide text-[#0F172A]">
+              <RollingNumber
+                value={inTime}
+                className="text-[34px] leading-none font-normal tracking-[-0.03em]"
+              />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#0F172A]">
                 {inPeriod}
               </span>
             </div>
-            <p className="mt-1.5 text-[11px] text-[#64748B]">
+            <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
               Avg. Monthly Check-In Time
             </p>
           </div>
 
-          <div>
-            <div className="flex items-baseline gap-1 text-[#0F172A]">
-              <span className="text-[36px] leading-none font-normal tracking-[-0.03em] tabular-nums">
-                {outTime}
-              </span>
-              <span className="text-[12px] font-medium uppercase tracking-wide text-[#0F172A]">
-                {outPeriod}
-              </span>
+          {checkedInLabel ? (
+            <div>
+              <div className="flex items-baseline gap-1.5 text-[#0F172A]">
+                <RollingNumber
+                  value={checkedInLabel}
+                  className="text-[30px] leading-none font-normal tracking-[-0.03em]"
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
+                Students Checked In · Cutoff {cutoffLabel}
+              </p>
             </div>
-            <p className="mt-1.5 text-[11px] text-[#64748B]">
-              Avg. Monthly Check-Out Time
-            </p>
-          </div>
+          ) : (
+            <div>
+              <div className="flex items-baseline gap-1 text-[#0F172A]">
+                <RollingNumber
+                  value={cutoffLabel.split(' ')[0]}
+                  className="text-[30px] leading-none font-normal tracking-[-0.03em]"
+                />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#0F172A]">
+                  {cutoffLabel.split(' ')[1]}
+                </span>
+              </div>
+              <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
+                On-Time Check-In Cutoff
+              </p>
+            </div>
+          )}
         </div>
 
-        {/* Right Interactive Line Chart */}
         <div className="sm:col-span-7">
           <div className="relative w-full">
             <svg
@@ -143,7 +310,6 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
               role="img"
               aria-label="Average monthly QR check-in trend line chart"
             >
-              {/* Subtle horizontal baseline */}
               <line
                 x1={padLeft}
                 y1={svgHeight - padBottom}
@@ -153,7 +319,6 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 strokeWidth="1"
               />
 
-              {/* Active vertical guide */}
               {activePoint && (
                 <line
                   x1={activePoint.x}
@@ -165,7 +330,6 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 />
               )}
 
-              {/* Smooth trend polyline */}
               <path
                 d={pathD}
                 fill="none"
@@ -175,7 +339,6 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 strokeLinejoin="round"
               />
 
-              {/* Data Points + Hit Targets */}
               {coords.map((pt) => {
                 const isSelected = pt.idx === safeIdx;
                 return (
@@ -206,8 +369,8 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                       x={pt.x}
                       y={svgHeight - 6}
                       textAnchor="middle"
-                      fontSize="11"
-                      fontWeight={isSelected ? 600 : 500}
+                      fontSize="10.5"
+                      fontWeight={isSelected ? 500 : 400}
                       fill={isSelected ? '#2D73DB' : '#64748B'}
                     >
                       {pt.month}
@@ -216,7 +379,6 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 );
               })}
 
-              {/* Floating Obsidian Pill Tooltip matching reference */}
               {activePoint && (
                 <g
                   transform={`translate(${Math.min(
@@ -239,8 +401,8 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                     y="2.5"
                     textAnchor="middle"
                     fill="#FFFFFF"
-                    fontSize="10.5"
-                    fontWeight="600"
+                    fontSize="10"
+                    fontWeight="500"
                     className="tabular-nums"
                   >
                     {activePoint.checkInLabel}
@@ -250,7 +412,8 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
             </svg>
           </div>
         </div>
-      </div>
-    </section>
+        </div>
+      </CardContent>
+    </Card>
   );
 };

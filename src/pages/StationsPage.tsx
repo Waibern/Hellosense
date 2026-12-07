@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Fog } from '@/components/ui/fog';
+import { FullscreenClock } from '@/components/ui/FullscreenClock';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
@@ -74,11 +75,7 @@ const THROUGHPUT_SERIES = [
 
 const LATENCY_SPARK = [31, 29, 34, 38, 32, 35, 32];
 
-const MODE_ORDER: QrStation['directionMode'][] = [
-  'Bidirectional',
-  'Entry Gate',
-  'Exit Gate',
-];
+const MODE_ORDER: QrStation['directionMode'][] = ['Entry Gate'];
 
 const QR_MODES: QrStation['qrMode'][] = [
   'Dynamic 5s',
@@ -102,6 +99,7 @@ export const StationsPage: React.FC = () => {
   } = useAttendance();
 
   const gate = stations[0];
+
   const [selectedStudentCode, setSelectedStudentCode] = useState<string>(
     students[0]?.studentCode ?? 'STD2026101'
   );
@@ -112,20 +110,21 @@ export const StationsPage: React.FC = () => {
   const [secondsLeft, setSecondsLeft] = useState<number>(intervalTotal);
   const [fullscreenQr, setFullscreenQr] = useState(false);
   const enteredNativeFsRef = useRef(false);
-  const [clock, setClock] = useState(() =>
-    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  );
 
   const isOnline = gate?.status !== 'Offline';
   const isDynamic = gate?.qrMode !== 'Static Poster';
-  const deniedCount = events.filter((e) => e.result !== 'Granted').length;
+  const stationEvents = useMemo(
+    () => events.filter((e) => e.stationId === gate?.id),
+    [events, gate?.id]
+  );
+  const deniedCount = stationEvents.filter((e) => e.result !== 'Granted').length;
   const progressPct = Math.max(4, Math.round((secondsLeft / intervalTotal) * 100));
 
-  const latestEvent = events[0] ?? null;
+  const latestEvent = stationEvents[0] ?? null;
   const latestStudent = latestEvent?.studentId
     ? students.find((s) => s.id === latestEvent.studentId) ?? null
     : null;
-  const recentHistory = events.slice(1, 5);
+  const recentHistory = stationEvents.slice(1, 5);
 
   const exitFullscreen = useCallback(() => {
     enteredNativeFsRef.current = false;
@@ -167,20 +166,16 @@ export const StationsPage: React.FC = () => {
   }, [intervalTotal, gate?.qrMode]);
 
   useEffect(() => {
+    if (!isOnline || !isDynamic) return;
     const id = setInterval(() => {
-      setClock(
-        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-      );
-      if (isOnline && isDynamic) {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            setNonce(generateRandomQrToken('HS'));
-            setIssuedAtMs(Date.now());
-            return intervalTotal;
-          }
-          return prev - 1;
-        });
-      }
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setNonce(generateRandomQrToken('HS'));
+          setIssuedAtMs(Date.now());
+          return intervalTotal;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => clearInterval(id);
   }, [isOnline, isDynamic, intervalTotal]);
@@ -206,20 +201,20 @@ export const StationsPage: React.FC = () => {
   if (!gate) return null;
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       {/* Row 1: 3-Column Bento — Gate Throughput, Verify Latency, Gate Display Hero */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
         <Card className="flex h-full flex-col justify-between lg:col-span-6">
-          <CardHeader className="flex-row items-start justify-between space-y-0">
+          <CardHeader className="flex-row items-start justify-between gap-2">
             <CardIconHeader
-              icon={<Activity className="h-4 w-4" />}
+              icon={<Activity />}
               title="Gate QR Throughput"
             />
             <Badge variant="outline">Today · 24h</Badge>
           </CardHeader>
 
           <CardContent className="grid grid-cols-1 items-end gap-5 sm:grid-cols-12">
-            <div className="space-y-4 sm:col-span-5">
+            <div className="flex flex-col gap-4 sm:col-span-5">
               <div>
                 <div className="text-[36px] leading-none font-normal tracking-[-0.03em] text-[#0F172A] tabular-nums">
                   {gate.scansToday}
@@ -364,7 +359,7 @@ export const StationsPage: React.FC = () => {
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
         {/* Left (5 cols): Live Gate QR Display Card */}
         <Card className="flex flex-col justify-between lg:col-span-5">
-          <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardHeader className="flex-row items-center justify-between gap-2">
             <div>
               <CardTitle>{gate.name}</CardTitle>
               <CardDescription>{gate.location}</CardDescription>
@@ -437,7 +432,7 @@ export const StationsPage: React.FC = () => {
         <div className="flex flex-col gap-5 lg:col-span-7">
           {/* Last Scanned Card with shadcn Card, Badge, Separator, Sheet & ScrollArea */}
           <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+            <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#2D73DB]">
                   <Clock className="size-4" />
@@ -451,7 +446,7 @@ export const StationsPage: React.FC = () => {
               <Sheet>
                 <SheetTrigger asChild>
                   <Button size="sm" variant="outline">
-                    All Logs ({events.length})
+                    All Logs ({stationEvents.length})
                     <ArrowUpRight className="size-3.5" />
                   </Button>
                 </SheetTrigger>
@@ -464,7 +459,7 @@ export const StationsPage: React.FC = () => {
                   </SheetHeader>
                   <ScrollArea className="mt-4 flex-1 pr-3">
                     <div className="divide-y divide-[#F1F5F9]">
-                      {events.map((ev) => {
+                      {stationEvents.map((ev) => {
                         const st = ev.studentId
                           ? students.find((s) => s.id === ev.studentId)
                           : null;
@@ -515,7 +510,7 @@ export const StationsPage: React.FC = () => {
               </Sheet>
             </CardHeader>
 
-            <CardContent className="space-y-4">
+            <CardContent className="flex flex-col gap-4">
               {latestEvent ? (
                 <div
                   role={latestStudent ? 'button' : undefined}
@@ -639,7 +634,7 @@ export const StationsPage: React.FC = () => {
 
           {/* Gate Configuration Card */}
           <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+            <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#0F172A]">
                   <Settings2 className="size-4" />
@@ -657,7 +652,7 @@ export const StationsPage: React.FC = () => {
               />
             </CardHeader>
 
-            <CardContent className="space-y-4">
+            <CardContent className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <span className="mb-1.5 block text-[11.5px] font-medium text-[#64748B]">
@@ -714,7 +709,7 @@ export const StationsPage: React.FC = () => {
                         <SelectGroup>
                           {MODE_ORDER.map((mode) => (
                             <SelectItem key={mode} value={mode}>
-                              {mode.replace(' Gate', '')}
+                              Check-In Only ({mode})
                             </SelectItem>
                           ))}
                         </SelectGroup>
@@ -783,14 +778,16 @@ export const StationsPage: React.FC = () => {
           <Fog
             density={1.3}
             light={0.42}
-            className="flex min-h-full w-full flex-1 flex-col justify-between bg-[#F3F5F8] p-6 sm:p-8"
+            className="flex min-h-full w-full flex-1 flex-col justify-between bg-[#F3F5F8] p-5 sm:p-8"
           >
-            {/* Top Bar: Clock + Minimal Exit */}
-            <header className="flex w-full items-center justify-between gap-4">
-              <span className="font-mono text-[14px] font-medium text-[#0F172A] tabular-nums">
-                {clock}
-              </span>
-              <Button variant="outline" size="sm" onClick={exitFullscreen}>
+            {/* Top Bar: Minimal Glass Exit (Right) */}
+            <header className="flex w-full items-center justify-end gap-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exitFullscreen}
+                className="hs-glass-pill hs-glass-interactive border-white/85 bg-white/75 text-[#0F172A] hover:border-white hover:text-[#0F172A]"
+              >
                 <Minimize2 className="size-4" />
                 Exit
               </Button>
@@ -823,17 +820,17 @@ export const StationsPage: React.FC = () => {
                 </div>
               )}
 
-              <p className="text-[16px] font-medium text-[#0F172A]">
-                {gate.directionMode === 'Exit Gate'
-                  ? 'Scan with Student Mobile App to check out'
-                  : 'Scan with Student Mobile App to check in'}
+              <p className="text-[15px] font-medium tracking-[-0.01em] text-[#0F172A] sm:text-[16px]">
+                Scan with Student Mobile App to check in
               </p>
             </main>
 
-            {/* Bottom: Bare Last Check-In */}
-            <footer className="flex w-full items-center justify-center">
+            {/* Bottom: Large Apple-Design Clock (Left) + Last Check-In (Right) */}
+            <footer className="flex w-full flex-col items-center justify-between gap-4 sm:flex-row sm:items-end">
+              <FullscreenClock />
+
               {latestEvent ? (
-                <div className="flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-white/70 bg-white/85 px-4 py-2 text-[13px] shadow-[0_4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md">
+                <div className="hs-glass-pill flex flex-wrap items-center justify-center gap-2.5 rounded-full px-4 py-2 text-[13px]">
                   <span className="text-[#475569]">Last Check-In:</span>
                   {latestStudent && (
                     <PortraitAvatar
@@ -861,7 +858,7 @@ export const StationsPage: React.FC = () => {
                   </Badge>
                 </div>
               ) : (
-                <p className="rounded-full border border-white/70 bg-white/85 px-4 py-2 text-[13px] text-[#475569] shadow-[0_4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md">
+                <p className="hs-glass-pill rounded-full px-4 py-2 text-[13px] text-[#475569]">
                   Last Check-In: Waiting for scan
                 </p>
               )}

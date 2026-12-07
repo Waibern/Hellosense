@@ -9,11 +9,12 @@ import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { cn } from '@/lib/utils';
 
 export const QrScanModal: React.FC = () => {
@@ -30,7 +31,6 @@ export const QrScanModal: React.FC = () => {
     activeStations[0]?.id ?? stations[0]?.id ?? 'st-a1'
   );
   const [customCode, setCustomCode] = useState('');
-  const [direction, setDirection] = useState<'auto' | 'Check-In' | 'Check-Out'>('auto');
   const [pulsingId, setPulsingId] = useState<string | null>(null);
 
   const handleScan = (studentCode: string, key: string) => {
@@ -38,7 +38,6 @@ export const QrScanModal: React.FC = () => {
     simulateQrScan({
       studentCode,
       stationId: selectedStationId,
-      directionOverride: direction,
       scanMethod: 'Mobile App',
     });
     setTimeout(() => setPulsingId(null), 550);
@@ -52,54 +51,39 @@ export const QrScanModal: React.FC = () => {
       description="Simulate a student scanning the station QR code using their mobile app."
       maxWidthClass="max-w-2xl"
     >
-      <div className="space-y-5">
-        <div className="grid grid-cols-1 gap-3 rounded-[16px] border border-[#E6EAF0] bg-[#F8FAFC] p-3.5 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="sim-station-select"
-              className="mb-1.5 block text-[11px] font-medium text-[#64748B]"
-            >
-              Target QR Station
-            </label>
+      <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 gap-3 rounded-[16px] border border-border bg-secondary/60 p-3.5 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="sim-station-select">Target QR Station</FieldLabel>
             <Select value={selectedStationId} onValueChange={setSelectedStationId}>
               <SelectTrigger
                 id="sim-station-select"
-                className="h-9 w-full rounded-[12px] border-[#E6EAF0] bg-white text-[13px] font-medium text-[#0F172A]"
+                className="h-9 w-full rounded-[12px] text-[13px] font-medium"
               >
                 <SelectValue placeholder="Select station" />
               </SelectTrigger>
               <SelectContent>
-                {stations.map((st) => (
-                  <SelectItem key={st.id} value={st.id}>
-                    {st.name} ({st.status})
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {stations.map((st) => (
+                    <SelectItem key={st.id} value={st.id}>
+                      {st.name} ({st.status})
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
 
           <div>
             <span className="mb-1.5 block text-[11px] font-medium text-[#64748B]">
-              Scan Direction Mode
+              Attendance Mode
             </span>
-            <ToggleGroup
-              type="single"
-              value={direction}
-              onValueChange={(val) => {
-                if (val) setDirection(val as 'auto' | 'Check-In' | 'Check-Out');
-              }}
-              className="flex w-full [&>button]:flex-1"
-            >
-              <ToggleGroupItem value="auto" className="text-[12px]">
-                Auto Toggle
-              </ToggleGroupItem>
-              <ToggleGroupItem value="Check-In" className="text-[12px]">
-                Check-In
-              </ToggleGroupItem>
-              <ToggleGroupItem value="Check-Out" className="text-[12px]">
-                Check-Out
-              </ToggleGroupItem>
-            </ToggleGroup>
+            <div className="flex h-9 items-center justify-between rounded-[12px] border border-[#E6EAF0] bg-white px-3 text-[13px] font-medium text-[#0F172A]">
+              <span>Check-In Only</span>
+              <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#0D8A5A]">
+                Entry Gate
+              </span>
+            </div>
           </div>
         </div>
 

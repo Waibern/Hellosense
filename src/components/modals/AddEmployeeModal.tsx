@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
 import { DialogShell } from '@/components/ui/DialogShell';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -11,23 +14,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ClassGroup } from '@/types/attendance';
-
-const CLASS_GROUPS: ClassGroup[] = [
-  'Grade 10 · Science',
-  'Grade 11 · Science',
-  'Grade 11 · Arts',
-  'Grade 12 · Science',
-  'Grade 12 · Social',
-];
 
 export const AddEmployeeModal: React.FC = () => {
-  const { addStudentModalOpen, setAddStudentModalOpen, addStudent } = useAttendance();
+  const { addStudentModalOpen, setAddStudentModalOpen, addStudent, classes } = useAttendance();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [classGroup, setClassGroup] = useState<ClassGroup>('Grade 12 · Science');
+  const [classGroup, setClassGroup] = useState<string>(classes[0]?.name ?? 'Grade 12 · Science');
+  const [guardianName, setGuardianName] = useState('');
+  const [guardianPhone, setGuardianPhone] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (classes.length && !classes.some((c) => c.name === classGroup)) {
+      setClassGroup(classes[0].name);
+    }
+  }, [classes, classGroup]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,10 +44,14 @@ export const AddEmployeeModal: React.FC = () => {
       classGroup,
       email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@school.edu`,
       allowedZones: ['Main Gate'],
+      guardianName: guardianName.trim() || undefined,
+      guardianPhone: guardianPhone.trim() || undefined,
     });
 
     setName('');
     setEmail('');
+    setGuardianName('');
+    setGuardianPhone('');
     setError('');
     setAddStudentModalOpen(false);
   };
@@ -58,75 +64,94 @@ export const AddEmployeeModal: React.FC = () => {
       description="Create a student profile so they can check in at the school gate QR."
       maxWidthClass="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div
-            role="alert"
-            className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-[12.5px] font-medium text-[#B91C1C]"
-          >
-            {error}
-          </div>
-        )}
+      <form onSubmit={handleSubmit}>
+        <FieldGroup>
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label htmlFor="std-name" className="mb-1 block text-[12px] font-medium text-[#475569]">
-              Full Name *
-            </label>
-            <Input
-              id="std-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Clara Jensen"
-            />
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <Field className="sm:col-span-2" data-invalid={!!error || undefined}>
+              <FieldLabel htmlFor="std-name">Full Name *</FieldLabel>
+              <Input
+                id="std-name"
+                type="text"
+                value={name}
+                aria-invalid={!!error || undefined}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (error) setError('');
+                }}
+                placeholder="e.g. Clara Jensen"
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel>Class</FieldLabel>
+              <Select value={classGroup} onValueChange={setClassGroup}>
+                <SelectTrigger aria-label="Select class">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {classes.map((cg) => (
+                      <SelectItem key={cg.id} value={cg.name}>
+                        {cg.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="std-email">School Email</FieldLabel>
+              <Input
+                id="std-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="clara.jensen@school.edu"
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="std-guardian">Parent / Guardian Name</FieldLabel>
+              <Input
+                id="std-guardian"
+                type="text"
+                value={guardianName}
+                onChange={(e) => setGuardianName(e.target.value)}
+                placeholder="e.g. Sarah Jensen"
+              />
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="std-phone">Guardian Phone</FieldLabel>
+              <Input
+                id="std-phone"
+                type="tel"
+                value={guardianPhone}
+                onChange={(e) => setGuardianPhone(e.target.value)}
+                placeholder="(555) 210-3344"
+              />
+            </Field>
           </div>
-          <div>
-            <span className="mb-1 block text-[12px] font-medium text-[#475569]">
-              Class
-            </span>
-            <Select
-              value={classGroup}
-              onValueChange={(v) => setClassGroup(v as ClassGroup)}
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAddStudentModalOpen(false)}
             >
-              <SelectTrigger aria-label="Select class">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {CLASS_GROUPS.map((cg) => (
-                    <SelectItem key={cg} value={cg}>
-                      {cg}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+              Cancel
+            </Button>
+            <Button type="submit">Save Student</Button>
           </div>
-          <div>
-            <label htmlFor="std-email" className="mb-1 block text-[12px] font-medium text-[#475569]">
-              School Email
-            </label>
-            <Input
-              id="std-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="clara.jensen@school.edu"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setAddStudentModalOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button type="submit">Save Student</Button>
-        </div>
+        </FieldGroup>
       </form>
     </DialogShell>
   );

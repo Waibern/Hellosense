@@ -12,11 +12,11 @@ export const SheetContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="hs-sheet-overlay fixed inset-0 z-50 bg-[#0F172A]/25 backdrop-blur-[2px]" />
+    <DialogPrimitive.Overlay className="hs-sheet-overlay fixed inset-0 z-50 bg-[#0F172A]/24 backdrop-blur-[5px]" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'hs-sheet-panel fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col overflow-y-auto overscroll-contain border-l border-[#E6EAF0] bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_20px_50px_rgba(15,23,42,0.16)] focus:outline-none',
+        'hs-sheet-panel fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-md flex-col overflow-y-auto overscroll-contain border-l border-white/80 bg-white/92 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-foreground shadow-[0_24px_60px_rgba(15,23,42,0.16)] backdrop-blur-2xl focus:outline-none',
         className
       )}
       {...props}
@@ -25,7 +25,7 @@ export const SheetContent = React.forwardRef<
         <button
           type="button"
           aria-label="Close drawer"
-          className="absolute top-5 right-5 flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]"
+          className="apple-press absolute top-5 right-5 flex size-8 items-center justify-center rounded-full border border-border bg-secondary text-muted-foreground hover:text-foreground"
         >
           <X className="size-4" />
         </button>
@@ -47,7 +47,7 @@ export const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-[18px] font-semibold tracking-[-0.015em] text-[#0F172A]', className)}
+    className={cn('apple-heading text-[18px] font-semibold text-foreground', className)}
     {...props}
   />
 ));
@@ -59,7 +59,7 @@ export const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-[13px] text-[#64748B]', className)}
+    className={cn('text-[13px] text-muted-foreground', className)}
     {...props}
   />
 ));

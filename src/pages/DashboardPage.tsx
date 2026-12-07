@@ -1,12 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
   CalendarClock,
+  CalendarPlus,
   Check,
   ChevronRight,
-  Layers,
   PanelRightOpen,
+  PhoneCall,
   QrCode,
   ScanLine,
   ShieldAlert,
@@ -15,20 +16,18 @@ import {
   X,
 } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
   Cell,
   Pie,
   PieChart,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
-  XAxis,
-  YAxis,
 } from 'recharts';
 import { useAttendance } from '@/context/AttendanceContext';
+import { AvgCheckInChart } from '@/components/charts/AvgCheckInChart';
+import { OnTimeSparkline } from '@/components/charts/OnTimeSparkline';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
+import { RollingNumber } from '@/components/ui/RollingNumber';
 import {
   Card,
   CardContent,
@@ -42,10 +41,6 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@/components/ui/toggle-group';
 import {
   Select,
   SelectContent,
@@ -66,7 +61,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Tooltip,
@@ -82,27 +76,10 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { computeCampusSnapshot } from '@/lib/attendanceMetrics';
-
-const HOURLY_STACK = [
-  { label: '6a', checkIn: 24, checkOut: 4, flagged: 0 },
-  { label: '8a', checkIn: 122, checkOut: 12, flagged: 8 },
-  { label: '10a', checkIn: 48, checkOut: 14, flagged: 2 },
-  { label: '12p', checkIn: 36, checkOut: 42, flagged: 1 },
-  { label: '2p', checkIn: 28, checkOut: 22, flagged: 0 },
-  { label: '5p', checkIn: 14, checkOut: 108, flagged: 2 },
-  { label: '7p', checkIn: 4, checkOut: 32, flagged: 1 },
-];
-
-const WEEKLY_STACK = [
-  { label: 'Mon', checkIn: 198, checkOut: 192, flagged: 10 },
-  { label: 'Tue', checkIn: 204, checkOut: 201, flagged: 5 },
-  { label: 'Wed', checkIn: 201, checkOut: 199, flagged: 7 },
-  { label: 'Thu', checkIn: 194, checkOut: 190, flagged: 12 },
-  { label: 'Fri', checkIn: 186, checkOut: 182, flagged: 16 },
-  { label: 'Sat', checkIn: 64, checkOut: 62, flagged: 2 },
-  { label: 'Sun', checkIn: 38, checkOut: 38, flagged: 1 },
-];
+import {
+  computeSchoolSnapshot,
+  resolveStudentAttendanceStatus,
+} from '@/lib/attendanceMetrics';
 
 const HEATMAP_HOURS = ['6a', '7a', '8a', '9a', '12p', '5p', '6p'];
 const HEATMAP_ROWS = [
@@ -116,20 +93,24 @@ const HEATMAP_ROWS = [
 export const DashboardPage: React.FC = () => {
   const {
     students,
+    classes,
     stations,
     events,
     leaveRequests,
     setActivePage,
     setKioskOpen,
     setAddStudentModalOpen,
+    openAddLeaveModal,
     setSelectedStudentId,
     simulateQrScan,
+    markStudentAttendance,
+    notifyGuardian,
     toggleStationStatus,
     updateLeaveStatus,
   } = useAttendance();
 
-  const [trafficRange, setTrafficRange] = useState<'hourly' | 'weekly'>('hourly');
-  const [zoneScope, setZoneScope] = useState<string>('all');
+  const [classScope, setClassScope] = useState<string>('all');
+  const [activePresenceKey, setActivePresenceKey] = useState<string | null>(null);
   const [dispatchStudentCode, setDispatchStudentCode] = useState<string>(
     students[0]?.studentCode ?? 'STD2026101'
   );
@@ -137,8 +118,14 @@ export const DashboardPage: React.FC = () => {
     stations.find((s) => s.status === 'Online')?.id ?? stations[0]?.id ?? 'st-a1'
   );
 
+  useEffect(() => {
+    if (classScope !== 'all' && !classes.some((c) => c.name === classScope)) {
+      setClassScope('all');
+    }
+  }, [classes, classScope]);
+
   const snapshot = useMemo(
-    () => computeCampusSnapshot(students, leaveRequests, stations, events),
+    () => computeSchoolSnapshot(students, leaveRequests, stations, events),
     [students, leaveRequests, stations, events]
   );
 
@@ -147,25 +134,93 @@ export const DashboardPage: React.FC = () => {
   const offlineStations = stations.filter((s) => s.status === 'Offline');
   const pendingLeaves = leaveRequests.filter((lv) => lv.approvalStatus === 'Pending');
   const deniedEvents = events.filter((e) => e.result !== 'Granted');
-  const totalScansToday = snapshot.totalScansToday;
+  const alphaStudents = useMemo(
+    () =>
+      students.filter(
+        (s) => resolveStudentAttendanceStatus(s, leaveRequests) === 'Alpha'
+      ),
+    [students, leaveRequests]
+  );
 
   const scopedStudents = useMemo(() => {
-    if (zoneScope === 'all') return students;
-    return students.filter((s) =>
-      s.allowedZones.some((z) => z.toLowerCase().includes(zoneScope.toLowerCase()))
-    );
-  }, [students, zoneScope]);
+    if (classScope === 'all') return students;
+    return students.filter((s) => s.classGroup === classScope);
+  }, [students, classScope]);
 
-  const occupancyData = useMemo(() => {
-    const inCount = scopedStudents.filter((s) => s.presence === 'Check-In').length;
-    const outCount = scopedStudents.filter((s) => s.presence === 'Check-Out').length;
-    const absentCount = scopedStudents.filter((s) => s.presence === 'Absent').length;
+  const presenceBreakdown = useMemo(() => {
+    const total = scopedStudents.length;
+    const counts = {
+      attendance: 0,
+      izin: 0,
+      alpha: 0,
+      late: 0,
+      sick: 0,
+    };
+
+    for (const student of scopedStudents) {
+      const resolved = resolveStudentAttendanceStatus(student, leaveRequests);
+      if (resolved === 'Punctual') counts.attendance += 1;
+      else if (resolved === 'Excused') counts.izin += 1;
+      else if (resolved === 'Alpha') counts.alpha += 1;
+      else if (resolved === 'Late Check-in') counts.late += 1;
+      else if (resolved === 'Sick Leave') counts.sick += 1;
+    }
+
+    const toPct = (count: number) =>
+      total > 0 ? Math.round((count / total) * 100) : 0;
+
     return [
-      { name: 'Checked In', value: inCount, color: '#2D73DB' },
-      { name: 'Checked Out', value: outCount, color: '#0F8F76' },
-      { name: 'Absent', value: absentCount, color: '#E2E8F0' },
+      {
+        key: 'attendance',
+        name: 'Attendance',
+        count: counts.attendance,
+        pct: toPct(counts.attendance),
+        color: '#2D73DB',
+      },
+      {
+        key: 'izin',
+        name: 'Izin',
+        count: counts.izin,
+        pct: toPct(counts.izin),
+        color: '#0F8F76',
+      },
+      {
+        key: 'alpha',
+        name: 'Alpha',
+        count: counts.alpha,
+        pct: toPct(counts.alpha),
+        color: '#D13B38',
+      },
+      {
+        key: 'late',
+        name: 'Late',
+        count: counts.late,
+        pct: toPct(counts.late),
+        color: '#F59E0B',
+      },
+      {
+        key: 'sick',
+        name: 'Sick',
+        count: counts.sick,
+        pct: toPct(counts.sick),
+        color: '#63A3F2',
+      },
     ];
-  }, [scopedStudents]);
+  }, [scopedStudents, leaveRequests]);
+
+  const activeDonutSlices = useMemo(() => {
+    const nonZero = presenceBreakdown.filter((seg) => seg.count > 0);
+    if (nonZero.length > 0) return nonZero;
+    return [
+      {
+        key: 'empty',
+        name: 'No Students',
+        count: 0,
+        pct: 100,
+        color: '#E2E8F0',
+      },
+    ];
+  }, [presenceBreakdown]);
 
   const checkedInPct = useMemo(() => {
     if (!scopedStudents.length) return 0;
@@ -173,23 +228,17 @@ export const DashboardPage: React.FC = () => {
     return Math.round((inCount / scopedStudents.length) * 100);
   }, [scopedStudents]);
 
-  const onTimePct = snapshot.onTimeRatePct;
+  const highlightedPresence =
+    presenceBreakdown.find((seg) => seg.key === activePresenceKey) ?? null;
 
-  const classGroups = [
-    'Grade 12 · Science',
-    'Grade 11 · Science',
-    'Grade 11 · Arts',
-    'Grade 10 · Science',
-    'Grade 12 · Social',
-  ] as const;
-
-  const classStats = classGroups.map((cg) => {
-    const members = students.filter((s) => s.classGroup === cg);
+  const classStats = classes.map((cg) => {
+    const members = students.filter((s) => s.classGroup === cg.name);
     const present = members.filter((s) => s.presence !== 'Absent').length;
     const rate = members.length ? Math.round((present / members.length) * 100) : 0;
     return {
-      fullName: cg,
-      name: cg,
+      id: cg.id,
+      fullName: cg.name,
+      name: cg.name,
       members,
       total: members.length,
       present,
@@ -198,7 +247,6 @@ export const DashboardPage: React.FC = () => {
   });
 
   const latestEvent = events[0];
-  const barSeries = trafficRange === 'hourly' ? HOURLY_STACK : WEEKLY_STACK;
 
   const heatColor = (val: number) => {
     if (val >= 44) return 'bg-[#2D73DB] text-white';
@@ -209,199 +257,146 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Row 1: 8-col Stacked Traffic Chart + 4-col Occupancy Donut */}
+      {/* Row 1: 6-col Average Check-In Time + 3-col On-Time Rate + 3-col Occupancy Donut */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-        <Card className="flex flex-col justify-between lg:col-span-8">
+        <div className="min-w-0 lg:col-span-6">
+          <AvgCheckInChart
+            avgCheckInLabel={snapshot.avgCheckInLabel}
+            checkedInLabel={`${snapshot.checkedInCount} / ${snapshot.totalStudents}`}
+          />
+        </div>
+
+        <div className="min-w-0 lg:col-span-3">
+          <OnTimeSparkline onTimePercent={snapshot.onTimeRatePct} deltaLabel="+2.3%" />
+        </div>
+
+        {/* Student Presence Radial Donut with shadcn Select */}
+        <Card className="flex flex-col justify-between lg:col-span-3">
           <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardIconHeader
-                icon={<Layers className="size-4" />}
-                title="Traffic & Swipe Breakdown"
-              />
-              <ToggleGroup
-                type="single"
-                value={trafficRange}
-                onValueChange={(v) => {
-                  if (v === 'hourly' || v === 'weekly') setTrafficRange(v);
-                }}
-                aria-label="Chart range"
-              >
-                <ToggleGroupItem value="hourly">Hourly</ToggleGroupItem>
-                <ToggleGroupItem value="weekly">Weekly</ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-
-            {/* Inline Stat Strip with Vertical Separators */}
-            <div className="mt-4 flex flex-wrap items-center gap-4 rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] px-4 py-3 sm:gap-6">
-              <div>
-                <p className="text-[11px] font-medium text-[#64748B]">Scanned On-Site</p>
-                <p className="text-[18px] font-semibold text-[#0F172A] tabular-nums">
-                  {students.filter((s) => s.presence === 'Check-In').length} / {students.length}
-                </p>
-              </div>
-              <Separator orientation="vertical" className="hidden h-8 sm:block" />
-              <div>
-                <p className="text-[11px] font-medium text-[#64748B]">Scans Today</p>
-                <p className="text-[18px] font-semibold text-[#0F172A] tabular-nums">
-                  {totalScansToday}
-                </p>
-              </div>
-              <Separator orientation="vertical" className="hidden h-8 sm:block" />
-              <div>
-                <p className="text-[11px] font-medium text-[#64748B]">On-Time Rate</p>
-                <p className="text-[18px] font-semibold text-[#0D8A5A] tabular-nums">
-                  {onTimePct}%
-                </p>
-              </div>
-              <Separator orientation="vertical" className="hidden h-8 sm:block" />
-              <div>
-                <p className="text-[11px] font-medium text-[#64748B]">Live Stations</p>
-                <p className="text-[18px] font-semibold text-[#2D73DB] tabular-nums">
-                  {onlineStations.length} / {stations.length}
-                </p>
-              </div>
-            </div>
-          </CardHeader>
-
-          <CardContent className="pt-4">
-            <div className="mb-2 flex flex-wrap items-center justify-end gap-3 text-[11px] font-medium text-[#475569]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-[#2D73DB]" />
-                Check-In
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-[#93C5FD]" />
-                Check-Out
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-[#FDE047]" />
-                Flagged
-              </span>
-            </div>
-
-            <div className="h-[160px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={barSeries} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: '#64748B', fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fill: '#64748B', fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <RechartsTooltip
-                    cursor={{ fill: '#F4F6FA' }}
-                    contentStyle={{
-                      borderRadius: '14px',
-                      border: '1px solid #E6EAF0',
-                      backgroundColor: '#0F172A',
-                      color: '#FFFFFF',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Bar
-                    dataKey="checkIn"
-                    name="Check-In"
-                    stackId="a"
-                    fill="#2D73DB"
-                    isAnimationActive={false}
-                  />
-                  <Bar
-                    dataKey="checkOut"
-                    name="Check-Out"
-                    stackId="a"
-                    fill="#93C5FD"
-                    isAnimationActive={false}
-                  />
-                  <Bar
-                    dataKey="flagged"
-                    name="Flagged"
-                    stackId="a"
-                    fill="#FDE047"
-                    radius={[6, 6, 0, 0]}
-                    isAnimationActive={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Occupancy Radial Donut with shadcn Select */}
-        <Card className="flex flex-col justify-between lg:col-span-4">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardIconHeader icon={<Users className="size-4" />} title="Occupancy Split" />
-              <Select value={zoneScope} onValueChange={setZoneScope}>
-                <SelectTrigger className="h-8 w-[142px]" aria-label="Filter occupancy by zone">
-                  <SelectValue placeholder="All Zones" />
+            <div className="flex items-center justify-between gap-2">
+              <CardIconHeader icon={<Users className="size-4" />} title="Presence" />
+              <Select value={classScope} onValueChange={setClassScope}>
+                <SelectTrigger
+                  className="h-7 w-[132px] px-2.5 text-[11.5px]"
+                  aria-label="Filter presence by class"
+                >
+                  <SelectValue placeholder="All Classes" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">All Students</SelectItem>
-                    <SelectItem value="Main Gate">Main Gate</SelectItem>
+                    <SelectItem value="all">All Classes</SelectItem>
+                    {classes.map((c) => (
+                      <SelectItem key={c.id} value={c.name}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
             </div>
           </CardHeader>
 
-          <CardContent className="flex flex-col items-center justify-between gap-4 pt-3">
-            <div className="relative h-[152px] w-full max-w-[190px]">
+          <CardContent className="flex flex-col items-center justify-between gap-3 pt-2">
+            <div className="relative h-[132px] w-full max-w-[164px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={occupancyData}
-                    dataKey="value"
+                    data={activeDonutSlices}
+                    dataKey="pct"
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={48}
-                    outerRadius={68}
-                    paddingAngle={3}
+                    innerRadius={43}
+                    outerRadius={60}
+                    paddingAngle={activeDonutSlices.length > 1 ? 3 : 0}
                     stroke="none"
                     isAnimationActive={false}
+                    onMouseEnter={(_, idx) => {
+                      const slice = activeDonutSlices[idx];
+                      if (slice && slice.key !== 'empty') {
+                        setActivePresenceKey(slice.key);
+                      }
+                    }}
+                    onMouseLeave={() => setActivePresenceKey(null)}
                   >
-                    {occupancyData.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
+                    {activeDonutSlices.map((entry) => {
+                      const dimmed =
+                        activePresenceKey !== null &&
+                        activePresenceKey !== entry.key;
+                      return (
+                        <Cell
+                          key={entry.key}
+                          fill={entry.color}
+                          fillOpacity={dimmed ? 0.3 : 1}
+                          className="cursor-pointer transition-opacity duration-150"
+                        />
+                      );
+                    })}
                   </Pie>
                   <RechartsTooltip
+                    formatter={(value, name, props) => {
+                      const count = (props?.payload as { count?: number })?.count ?? 0;
+                      return [`${value}% (${count})`, String(name)];
+                    }}
                     contentStyle={{
                       borderRadius: '12px',
-                      border: '1px solid #E6EAF0',
+                      border: '1px solid rgba(255,255,255,0.12)',
                       backgroundColor: '#0F172A',
                       color: '#FFFFFF',
-                      fontSize: '12px',
+                      fontSize: '11.5px',
+                      padding: '6px 10px',
                     }}
+                    itemStyle={{ color: '#FFFFFF' }}
+                    labelStyle={{ display: 'none' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[32px] leading-none font-semibold tracking-[-0.03em] text-[#0F172A] tabular-nums">
-                  {checkedInPct}%
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <RollingNumber
+                  value={highlightedPresence ? highlightedPresence.pct : checkedInPct}
+                  suffix="%"
+                  className="text-[26px] leading-none font-normal tracking-[-0.03em] text-[#0F172A]"
+                />
+                <span className="mt-1 text-[10.5px] font-medium text-[#64748B]">
+                  {highlightedPresence ? highlightedPresence.name : 'Attendance'}
                 </span>
-                <span className="mt-1 text-[11px] font-medium text-[#64748B]">On-Site</span>
               </div>
             </div>
 
-            <div className="grid w-full grid-cols-3 gap-2">
-              {occupancyData.map((seg) => (
-                <div
-                  key={seg.name}
-                  className="flex flex-col items-center rounded-[12px] border border-[#E6EAF0] bg-[#F8FAFC] px-2 py-2"
-                >
-                  <span className="text-[15px] font-semibold text-[#0F172A] tabular-nums">
-                    {seg.value}
-                  </span>
-                  <span className="text-[11px] text-[#64748B]">{seg.name}</span>
-                </div>
-              ))}
+            <div className="flex w-full flex-wrap items-center justify-center gap-1.5">
+              {presenceBreakdown.map((seg) => {
+                const isActive = activePresenceKey === seg.key;
+                return (
+                  <button
+                    key={seg.key}
+                    type="button"
+                    onMouseEnter={() => setActivePresenceKey(seg.key)}
+                    onMouseLeave={() => setActivePresenceKey(null)}
+                    onFocus={() => setActivePresenceKey(seg.key)}
+                    onBlur={() => setActivePresenceKey(null)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-all active:scale-[0.97]',
+                      isActive
+                        ? 'border-[#0F172A]/20 bg-[#0F172A] text-white'
+                        : 'border-[#E6EAF0] bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9]'
+                    )}
+                  >
+                    <span
+                      className="size-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: seg.color }}
+                    />
+                    <span className="font-medium">{seg.name}</span>
+                    <span
+                      className={cn(
+                        'font-semibold tabular-nums',
+                        isActive ? 'text-white' : 'text-[#0F172A]'
+                      )}
+                    >
+                      {seg.pct}%
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </CardContent>
         </Card>
@@ -475,13 +470,77 @@ export const DashboardPage: React.FC = () => {
             <div className="flex items-center justify-between gap-2">
               <CardIconHeader icon={<AlertTriangle className="size-4" />} title="Action Queue" />
               <Badge variant="cobalt">
-                {pendingLeaves.length + offlineStations.length + deniedEvents.length} Open
+                {pendingLeaves.length + alphaStudents.length + offlineStations.length + deniedEvents.length} Open
               </Badge>
             </div>
           </CardHeader>
 
           <CardContent className="pt-2">
-            <Accordion type="single" collapsible defaultValue="leaves">
+            <Accordion type="single" collapsible defaultValue="alpha">
+              <AccordionItem value="alpha">
+                <AccordionTrigger>
+                  <span className="flex items-center gap-2">
+                    Unmarked / Alpha Today
+                    <Badge variant={alphaStudents.length > 0 ? 'destructive' : 'secondary'}>
+                      {alphaStudents.length}
+                    </Badge>
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent>
+                  {alphaStudents.length === 0 ? (
+                    <p className="text-[#64748B]">All absent students have notices.</p>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {alphaStudents.slice(0, 2).map((st) => (
+                        <div
+                          key={st.id}
+                          className="flex items-center justify-between gap-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2]/60 px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[#0F172A]">{st.name}</p>
+                            <p className="truncate text-[11px] text-[#64748B]">
+                              {st.classGroup}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              title="Mark Present"
+                              aria-label={`Mark ${st.name} present`}
+                              onClick={() => markStudentAttendance(st.id, 'Punctual')}
+                              className="size-7 bg-white text-[#0D8A5A]"
+                            >
+                              <Check className="size-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              title="Record Leave"
+                              aria-label={`Record leave for ${st.name}`}
+                              onClick={() => openAddLeaveModal(st.id)}
+                              className="size-7 bg-white text-[#2D73DB]"
+                            >
+                              <CalendarPlus className="size-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              title="Notify Guardian"
+                              aria-label={`Notify guardian for ${st.name}`}
+                              onClick={() => notifyGuardian(st.id)}
+                              className="size-7 bg-white text-[#0F8F76]"
+                            >
+                              <PhoneCall className="size-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
+
               <AccordionItem value="leaves">
                 <AccordionTrigger>
                   <span className="flex items-center gap-2">
@@ -529,6 +588,16 @@ export const DashboardPage: React.FC = () => {
                           </div>
                         </div>
                       ))}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setActivePage('leaves')}
+                        className="mt-1 h-7 justify-between px-2 text-[11.5px] font-medium text-primary"
+                      >
+                        <span>Open Leave Requests</span>
+                        <ChevronRight data-icon="inline-end" />
+                      </Button>
                     </div>
                   )}
                 </AccordionContent>
@@ -621,7 +690,7 @@ export const DashboardPage: React.FC = () => {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <QrCode className="size-4 text-white/95" />
-                  <h2 className="text-[15px] font-medium text-white">QR Dispatch</h2>
+                  <h2 className="text-[14.5px] font-medium tracking-[-0.015em] text-white">QR Dispatch</h2>
                 </div>
                 <TabsList className="bg-white/20 text-white/80">
                   <TabsTrigger
@@ -758,7 +827,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* Row 3: 7-col ScrollArea Feed + Sheet Drawer & 5-col Progress + Popover */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-        {/* Live Campus QR Feed + Slide-Over Sheet */}
+        {/* Live School QR Feed + Slide-Over Sheet */}
         <Card className="lg:col-span-7">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -845,17 +914,17 @@ export const DashboardPage: React.FC = () => {
                           </span>
                         )}
                         <div className="min-w-0">
-                          <p className="truncate text-[13px] font-semibold text-[#0F172A]">
+                          <p className="truncate text-[12.5px] font-medium text-[#0F172A]">
                             {evt.studentName}
                           </p>
-                          <p className="truncate text-[11px] text-[#64748B]">
+                          <p className="truncate text-[10.5px] font-normal text-[#94A3B8]">
                             {evt.stationName} · {evt.studentCode}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-2.5">
-                        <span className="text-[12px] font-medium text-[#475569] tabular-nums">
+                        <span className="text-[12px] font-normal text-[#334155] tabular-nums">
                           {evt.timeLabel}
                         </span>
                         <Badge
@@ -878,7 +947,7 @@ export const DashboardPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Division Quota Progress + Popover Member Drilldown */}
+        {/* Class Attendance Progress + Popover Member Drilldown */}
         <Card className="flex flex-col justify-between lg:col-span-5">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
@@ -896,10 +965,10 @@ export const DashboardPage: React.FC = () => {
           <CardContent className="flex flex-col gap-3.5 pt-4">
             {classStats.map((cg) => (
               <div key={cg.name} className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2 text-[13px]">
+                <div className="flex items-center justify-between gap-2 text-[12.5px]">
                   <span className="font-medium text-[#0F172A]">{cg.name}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-[12px] text-[#64748B] tabular-nums">
+                    <span className="text-[11.5px] font-normal text-[#64748B] tabular-nums">
                       {cg.present}/{cg.total}
                     </span>
                     <Popover>
@@ -922,20 +991,35 @@ export const DashboardPage: React.FC = () => {
                               key={m.id}
                               className="flex items-center justify-between gap-2 rounded-[10px] bg-[#F8FAFC] px-2.5 py-1.5"
                             >
-                              <span className="truncate text-[12px] font-medium text-[#0F172A]">
-                                {m.name}
-                              </span>
-                              <Badge
-                                variant={
-                                  m.presence === 'Check-In'
-                                    ? 'success'
-                                    : m.presence === 'Absent'
-                                    ? 'destructive'
-                                    : 'secondary'
-                                }
+                              <button
+                                type="button"
+                                onClick={() => setSelectedStudentId(m.id)}
+                                className="min-w-0 flex-1 truncate text-left text-[12px] font-medium text-[#0F172A] hover:text-[#2D73DB]"
                               >
-                                {m.presence}
-                              </Badge>
+                                {m.name}
+                              </button>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {m.presence === 'Absent' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => markStudentAttendance(m.id, 'Punctual')}
+                                    className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#0D8A5A] hover:bg-[#0D8A5A] hover:text-white"
+                                  >
+                                    Present
+                                  </button>
+                                )}
+                                <Badge
+                                  variant={
+                                    m.presence === 'Check-In'
+                                      ? 'success'
+                                      : m.presence === 'Absent'
+                                      ? 'destructive'
+                                      : 'secondary'
+                                  }
+                                >
+                                  {m.presence}
+                                </Badge>
+                              </div>
                             </div>
                           ))}
                         </div>
