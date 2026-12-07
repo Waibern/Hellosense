@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T20:35:00+07:00",
+  "title": "Design System: HireSense RFID Attendance",
+  "extensions": {
+    "colorMeta": {
+      "cobalt-signal": {
+        "role": "primary",
+        "displayName": "Cobalt Signal",
+        "canonical": "#2D73DB",
+        "tonalRamp": ["#0F2957", "#193F85", "#1D4ED8", "#2D73DB", "#4F91EB", "#7BB8FA", "#BFDBFE", "#EFF6FF"]
+      },
+      "sky-beam": {
+        "role": "primary",
+        "displayName": "Sky Beam",
+        "canonical": "#63A3F2",
+        "tonalRamp": ["#16386B", "#235399", "#3774C9", "#63A3F2", "#88BAFA", "#B3D5FC", "#DBEAFE", "#F0F7FF"]
+      },
+      "cobalt-deep": {
+        "role": "primary",
+        "displayName": "Cobalt Deep",
+        "canonical": "#1D4ED8",
+        "tonalRamp": ["#0C1F5C", "#143496", "#1D4ED8", "#2563EB", "#4F83F0", "#8BB0F7", "#C7DAFC", "#EEF3FE"]
+      },
+      "canvas-mist": {
+        "role": "neutral",
+        "displayName": "Canvas Mist",
+        "canonical": "#F3F5F8",
+        "tonalRamp": ["#1E293B", "#334155", "#64748B", "#94A3B8", "#CBD5E1", "#E2E8F0", "#F3F5F8", "#FFFFFF"]
+      },
+      "surface-pure": {
+        "role": "neutral",
+        "displayName": "Surface Pure",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#1E293B", "#475569", "#64748B", "#94A3B8", "#CBD5E1", "#E6EAF0", "#F8FAFC", "#FFFFFF"]
+      },
+      "surface-pill": {
+        "role": "neutral",
+        "displayName": "Surface Pill",
+        "canonical": "#F4F6FA",
+        "tonalRamp": ["#1E293B", "#475569", "#64748B", "#94A3B8", "#CBD5E1", "#E2E8F0", "#F4F6FA", "#FFFFFF"]
+      },
+      "border-hairline": {
+        "role": "neutral",
+        "displayName": "Border Hairline",
+        "canonical": "#E6EAF0",
+        "tonalRamp": ["#1E293B", "#475569", "#64748B", "#94A3B8", "#CBD5E1", "#E6EAF0", "#F1F5F9", "#FFFFFF"]
+      },
+      "ink-obsidian": {
+        "role": "neutral",
+        "displayName": "Ink Obsidian",
+        "canonical": "#0F172A",
+        "tonalRamp": ["#090D16", "#0F172A", "#1E293B", "#334155", "#475569", "#64748B", "#94A3B8", "#E2E8F0"]
+      },
+      "slate-body": {
+        "role": "neutral",
+        "displayName": "Slate Body",
+        "canonical": "#475569",
+        "tonalRamp": ["#0F172A", "#1E293B", "#334155", "#475569", "#64748B", "#94A3B8", "#CBD5E1", "#F1F5F9"]
+      },
+      "slate-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "canonical": "#64748B",
+        "tonalRamp": ["#0F172A", "#334155", "#475569", "#64748B", "#94A3B8", "#CBD5E1", "#E2E8F0", "#F8FAFC"]
+      },
+      "emerald-punctual": {
+        "role": "secondary",
+        "displayName": "Emerald Punctual",
+        "canonical": "#0D8A5A",
+        "tonalRamp": ["#053B26", "#085C3C", "#0D8A5A", "#10B981", "#34D399", "#6EE7B7", "#A7F3D0", "#ECFDF5"]
+      },
+      "amber-late": {
+        "role": "secondary",
+        "displayName": "Amber Late",
+        "canonical": "#FDE047",
+        "tonalRamp": ["#422006", "#854D0E", "#CA8A04", "#EAB308", "#FACC15", "#FDE047", "#FEF08A", "#FEFCE8"]
+      },
+      "amber-late-ink": {
+        "role": "secondary",
+        "displayName": "Amber Late Ink",
+        "canonical": "#422006",
+        "tonalRamp": ["#271203", "#422006", "#713F12", "#A16207", "#CA8A04", "#EAB308", "#FDE047", "#FEF9C3"]
+      },
+      "coral-absent": {
+        "role": "secondary",
+        "displayName": "Coral Absent",
+        "canonical": "#D13B38",
+        "tonalRamp": ["#5C1412", "#8E1F1D", "#B91C1C", "#D13B38", "#EF4444", "#F87171", "#FCA5A5", "#FEF2F2"]
+      },
+      "mint-remote": {
+        "role": "secondary",
+        "displayName": "Mint Remote",
+        "canonical": "#0F8F76",
+        "tonalRamp": ["#063D32", "#096150", "#0F8F76", "#14B8A6", "#2DD4BF", "#5EEAD4", "#99F6E4", "#F0FDFA"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display KPI", "purpose": "Hero timestamps and metric percentages." },
+      "headline": { "displayName": "Card Headline", "purpose": "Bento module and page headings." },
+      "title": { "displayName": "Row Title", "purpose": "Employee names, modal titles, reader headings." },
+      "body": { "displayName": "Body Copy", "purpose": "Table cells, descriptions, and AI insight explanations." },
+      "label": { "displayName": "Micro Label", "purpose": "Table headers, captions, and pill badges." },
+      "mono": { "displayName": "RFID Telemetry", "purpose": "Hex RFID card UIDs and reader identifiers." }
+    },
+    "shadows": [
+      { "name": "card-ambient", "value": "0 2px 12px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02)", "purpose": "Default bento surface elevation." },
+      { "name": "nav-pill-active", "value": "0 2px 8px rgba(15, 23, 42, 0.06)", "purpose": "Active top-bar route pill." },
+      { "name": "cobalt-lift", "value": "0 6px 18px rgba(45, 115, 219, 0.28)", "purpose": "Primary CTA and active filter pill lift." },
+      { "name": "hero-insight", "value": "0 10px 28px rgba(45, 115, 219, 0.22)", "purpose": "Cobalt gradient AI insight card lift." }
+    ],
+    "motion": [
+      { "name": "ease-out-snappy", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "180ms transition for pill tabs, drawers, and live tap pulse." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary pill action CTA with subtle cobalt gradient.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add New Employee</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(180deg, #5BA0F2 0%, #2D73DB 100%); color: #FFFFFF; border: none; border-radius: 9999px; padding: 10px 18px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: 0 6px 18px rgba(45, 115, 219, 0.28); transition: transform 160ms ease, filter 160ms ease; } .ds-btn-primary:hover { filter: brightness(0.95); transform: translateY(-1px); } .ds-btn-primary:focus-visible { outline: 2px solid #2D73DB; outline-offset: 2px; }"
+    },
+    {
+      "name": "Active Navigation Pill",
+      "kind": "nav",
+      "refersTo": "nav-pill-active",
+      "description": "Floating white active tab pill inside top navigation.",
+      "html": "<button class=\"ds-nav-pill\">Attendance</button>",
+      "css": ".ds-nav-pill { background: #FFFFFF; color: #0F172A; border: 1px solid #E6EAF0; border-radius: 9999px; padding: 8px 16px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13.5px; font-weight: 500; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); cursor: pointer; } .ds-nav-pill:focus-visible { outline: 2px solid #2D73DB; outline-offset: 2px; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "filter-chip-active",
+      "description": "Table sub-filter pill toggle (Today / Absent / Request Leave).",
+      "html": "<div style=\"display:flex;gap:8px\"><button class=\"ds-chip ds-chip-active\">Today</button><button class=\"ds-chip ds-chip-idle\">Absent</button></div>",
+      "css": ".ds-chip { border: none; border-radius: 9999px; padding: 6px 14px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 150ms ease; } .ds-chip-active { background: #2D73DB; color: #FFFFFF; box-shadow: 0 2px 8px rgba(45, 115, 219, 0.26); } .ds-chip-idle { background: #F4F6FA; color: #475569; } .ds-chip-idle:hover { background: #E6EAF0; color: #0F172A; }"
+    },
+    {
+      "name": "Quick Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Top-right capsule search field.",
+      "html": "<div class=\"ds-search\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#64748B\" stroke-width=\"2\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input class=\"ds-search-input\" placeholder=\"Quick search here...\" /></div>",
+      "css": ".ds-search { display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #E6EAF0; border-radius: 9999px; padding: 8px 14px; box-shadow: 0 1px 3px rgba(15,23,42,0.03); } .ds-search-input { border: none; outline: none; background: transparent; color: #0F172A; font-size: 13px; width: 160px; } .ds-search:focus-within { border-color: #2D73DB; box-shadow: 0 0 0 3px rgba(45,115,219,0.14); }"
+    },
+    {
+      "name": "Bento Telemetry Card",
+      "kind": "card",
+      "refersTo": "card-bento",
+      "description": "White 20px-rounded surface housing header squircle icon, title, and KPI telemetry.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\"><span class=\"ds-icon-well\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#334155\" stroke-width=\"1.8\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg></span><span class=\"ds-card-title\">On-Time Rate</span></div><div class=\"ds-kpi\">92%</div></div>",
+      "css": ".ds-card { background: #FFFFFF; border: 1px solid #E6EAF0; border-radius: 20px; padding: 20px; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03); font-family: 'Plus Jakarta Sans', sans-serif; } .ds-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; } .ds-icon-well { width: 30px; height: 30px; border-radius: 10px; background: #F8FAFC; border: 1px solid #E6EAF0; display: inline-flex; align-items: center; justify-content: center; } .ds-card-title { font-size: 16px; font-weight: 600; color: #0F172A; } .ds-kpi { font-size: 34px; font-weight: 500; color: #0F172A; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "AI Attendance Insight Card",
+      "kind": "custom",
+      "refersTo": "card-bento",
+      "description": "Cobalt-sky gradient hero insight panel with frosted carousel dots.",
+      "html": "<div class=\"ds-insight\"><div class=\"ds-insight-label\">Attendance Insight</div><div class=\"ds-insight-metric\">12%</div><div class=\"ds-insight-sub\">Attendance Risk (Next 7 Days)</div></div>",
+      "css": ".ds-insight { background: linear-gradient(155deg, #63A3F2 0%, #3E82E2 55%, #2D73DB 100%); color: #FFFFFF; border-radius: 20px; padding: 22px; box-shadow: 0 10px 28px rgba(45, 115, 219, 0.22); font-family: 'Plus Jakarta Sans', sans-serif; } .ds-insight-label { font-size: 14px; font-weight: 500; margin-bottom: 16px; opacity: 0.95; } .ds-insight-metric { font-size: 38px; font-weight: 400; line-height: 1; margin-bottom: 6px; font-variant-numeric: tabular-nums; } .ds-insight-sub { font-size: 12.5px; opacity: 0.92; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Precision Airlock Daylight",
+    "overview": "HireSense RFID pairs calm editorial clarity with real-time physical access telemetry. Every screen floats pure white bento surfaces over a cool mist canvas (#F3F5F8), removing heavy chrome and visual noise so shift supervisors and HR leads can read check-in times, RFID card states, and reader health in seconds.",
+    "keyCharacteristics": [
+      "Floating pill top navigation with a clean white elevated active pill and zero sidebar clutter.",
+      "Asymmetric top telemetry bento grids paired with full-width, generously spaced hairline data tables.",
+      "Cohesive hardware integration: monospaced RFID UIDs and reader zones live quietly beneath human names and times without breaking visual calm.",
+      "Light-first office daylight calibration with accessible contrast across every pill, chart label, and gradient card."
+    ],
+    "rules": [
+      { "name": "The One-Hero-Surface Rule", "body": "Only one bento card per screen may use the full cobalt-sky gradient fill (typically the AI Insight or Live Kiosk hero panel); all surrounding cards remain pure white (#FFFFFF) so the eye always finds its primary callout immediately.", "section": "colors" },
+      { "name": "The Semantic-Only Chroma Rule", "body": "Vivid emerald, amber, coral, and sky fills appear strictly inside status chips, active pills, and chart series—never as decorative card borders or full-row backgrounds.", "section": "colors" },
+      { "name": "The Tabular Clock Rule", "body": "Every clock timestamp (08:12 AM), elapsed duration (1h 30m), percentage (92%), and RFID UID must set font-variant-numeric: tabular-nums so numbers never jitter during live simulated taps.", "section": "typography" },
+      { "name": "The Whisper-Border Rule", "body": "Every white card combines a 1px #E6EAF0 border with the Card Ambient shadow so surfaces never melt into #F3F5F8 on low-contrast displays.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep Average Check-In/Out Time, On-Time Rate, Attendance Insight, and Check-in/out History visually clean and airy, matching the exact white-on-mist rhythm.",
+      "Do use JetBrains Mono strictly for RFID hex UIDs, firmware codes, and reader IPs while keeping names, times, and KPIs in Plus Jakarta Sans with tabular-nums.",
+      "Do ensure every interactive control exposes visible keyboard focus outlines and works smoothly with simulated live RFID taps.",
+      "Do show real-time feedback via a non-intrusive toast and live table updates whenever an RFID card is tapped in the simulator or kiosk."
+    ],
+    "donts": [
+      "Don't add heavy dark sidebars, thick colored card borders, or extra hero gradients that compete with the single cobalt AI Insight card.",
+      "Don't place emojis in UI chrome, navigation, or status pills; use consistent 1.75px stroke vector icons from Lucide.",
+      "Don't hide RFID scan actions behind obscure developer menus—keep the quick RFID Tap Simulator drawer accessible from the header and dedicated RFID Readers screen.",
+      "Don't allow wide tables to break mobile layouts; wrap all data tables in overflow-x-auto containers with preserved column alignment."
+    ]
+  }
+}

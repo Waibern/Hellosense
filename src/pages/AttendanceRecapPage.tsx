@@ -1,0 +1,874 @@
+import React, { useMemo, useState } from 'react';
+import { differenceInCalendarDays, format } from 'date-fns';
+import type { DateRange } from 'react-day-picker';
+import {
+  Calendar as CalendarIcon,
+  CalendarCheck2,
+  Download,
+  Eye,
+  FileSpreadsheet,
+  HeartPulse,
+  PlaneTakeoff,
+  QrCode,
+  Users,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useAttendance } from '@/context/AttendanceContext';
+import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Progress } from '@/components/ui/progress';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { computeRecapSummary } from '@/lib/attendanceMetrics';
+
+type RecapFilterTab = 'all' | 'excused' | 'sick' | 'alpha' | 'late';
+type BreakdownTab = 'attendance' | 'excused' | 'sick';
+type DatePickerMode = 'single' | 'range';
+
+export const AttendanceRecapPage: React.FC = () => {
+  const {
+    students,
+    leaveRequests,
+    events,
+    globalSearch,
+    updateLeaveStatus,
+  } = useAttendance();
+
+  const [pickerMode, setPickerMode] = useState<DatePickerMode>('range');
+  const [singleDate, setSingleDate] = useState<Date | undefined>(new Date(2026, 11, 7));
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: new Date(2026, 11, 1),
+    to: new Date(2026, 11, 14),
+  });
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [filterTab, setFilterTab] = useState<RecapFilterTab>('all');
+  const [detailStudentId, setDetailStudentId] = useState<string | null>(null);
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [breakdownTab, setBreakdownTab] = useState<BreakdownTab>('attendance');
+
+  const scheduledDays = useMemo(() => {
+    if (pickerMode === 'single') return 1;
+    if (!dateRange?.from) return 10;
+    const end = dateRange.to ?? dateRange.from;
+    const span = Math.max(1, differenceInCalendarDays(end, dateRange.from) + 1);
+    return Math.max(1, Math.round(span * (5 / 7)));
+  }, [pickerMode, dateRange]);
+
+  const periodLabel = useMemo(() => {
+    if (pickerMode === 'single') {
+      return singleDate ? format(singleDate, 'dd MMM yyyy') : 'Select date';
+    }
+    if (!dateRange?.from) return 'Select range';
+    if (!dateRange.to) return format(dateRange.from, 'dd MMM yyyy');
+    return `${format(dateRange.from, 'dd MMM')} – ${format(dateRange.to, 'dd MMM yyyy')}`;
+  }, [pickerMode, singleDate, dateRange]);
+
+  const recapData = useMemo(
+    () => computeRecapSummary(students, leaveRequests, scheduledDays, pickerMode),
+    [students, leaveRequests, scheduledDays, pickerMode]
+  );
+  const studentStats = recapData.rows;
+  const summary = recapData;
+
+  const filteredRows = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    return studentStats.filter((row) => {
+      if (filterTab === 'excused' && row.excusedDays === 0) return false;
+      if (filterTab === 'sick' && row.sickDays === 0) return false;
+      if (filterTab === 'alpha' && row.alphaDays === 0) return false;
+      if (filterTab === 'late' && row.st.lateCountMonth === 0) return false;
+      if (!q) return true;
+      return (
+        row.st.name.toLowerCase().includes(q) ||
+        row.st.studentCode.toLowerCase().includes(q) ||
+        row.st.email.toLowerCase().includes(q) ||
+        row.st.classGroup.toLowerCase().includes(q)
+      );
+    });
+  }, [studentStats, filterTab, globalSearch]);
+
+  const selectedDetail = useMemo(
+    () => studentStats.find((r) => r.st.id === detailStudentId) ?? null,
+    [studentStats, detailStudentId]
+  );
+
+  const selectedStudentScans = useMemo(
+    () =>
+      selectedDetail
+        ? events.filter((ev) => ev.studentId === selectedDetail.st.id).slice(0, 8)
+        : [],
+    [events, selectedDetail]
+  );
+
+  const openBreakdown = (tab: BreakdownTab) => {
+    setBreakdownTab(tab);
+    setBreakdownOpen(true);
+  };
+
+  const exportCsv = () => {
+    const header = [
+      'Student ID',
+      'Name',
+      'Class',
+      'Attendance Rate %',
+      'Present Days',
+      'Excused Days',
+      'Sick Days',
+      'Alpha Days',
+      'Late Flags',
+    ];
+    const rows = filteredRows.map((r) =>
+      [
+        r.st.studentCode,
+        `"${r.st.name}"`,
+        `"${r.st.classGroup}"`,
+        `${r.attendanceRate}%`,
+        r.presentDays,
+        r.excusedDays,
+        r.sickDays,
+        r.alphaDays,
+        r.st.lateCountMonth,
+      ].join(',')
+    );
+    const csv = [header.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hiresense-student-recap-${pickerMode}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Exported student attendance recap CSV');
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Top KPI Row: Attendance Rate, Excused %, Sick %, Approved Recap */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() => openBreakdown('attendance')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openBreakdown('attendance');
+            }
+          }}
+          className="cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#A7F3D0]"
+        >
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#0F172A]">
+                <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#0D8A5A]">
+                  <CalendarCheck2 className="size-4" />
+                </span>
+                Attendance Rate
+              </span>
+              <Badge variant="softSuccess">Details</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[32px] leading-none font-medium text-[#0D8A5A] tabular-nums">
+                {summary.attendanceRate}%
+              </span>
+              <span className="text-[12px] text-[#64748B] tabular-nums">
+                {summary.totalPresent} / {summary.totalScheduled} days
+              </span>
+            </div>
+            <Progress value={summary.attendanceRate} indicatorClassName="bg-[#0D8A5A]" />
+          </CardContent>
+        </Card>
+
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() => openBreakdown('excused')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openBreakdown('excused');
+            }
+          }}
+          className="cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#93C5FD]"
+        >
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#0F172A]">
+                <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#2D73DB]">
+                  <PlaneTakeoff className="size-4" />
+                </span>
+                Excused Leave
+              </span>
+              <Badge variant="outline">{summary.excusedCount} requests</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[32px] leading-none font-medium text-[#2D73DB] tabular-nums">
+                {summary.excusedRate}%
+              </span>
+              <span className="text-[12px] text-[#64748B] tabular-nums">
+                {summary.totalExcused} excused days
+              </span>
+            </div>
+            <Progress
+              value={Math.min(100, summary.excusedRate * 4)}
+              indicatorClassName="bg-[#2D73DB]"
+            />
+          </CardContent>
+        </Card>
+
+        <Card
+          role="button"
+          tabIndex={0}
+          onClick={() => openBreakdown('sick')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openBreakdown('sick');
+            }
+          }}
+          className="cursor-pointer transition-all hover:-translate-y-0.5 hover:border-[#FECACA]"
+        >
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#0F172A]">
+                <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#D13B38]">
+                  <HeartPulse className="size-4" />
+                </span>
+                Sick Leave
+              </span>
+              <Badge variant="softDestructive">{summary.sickCount} requests</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[32px] leading-none font-medium text-[#D13B38] tabular-nums">
+                {summary.sickRate}%
+              </span>
+              <span className="text-[12px] text-[#64748B] tabular-nums">
+                {summary.totalSick} sick days
+              </span>
+            </div>
+            <Progress
+              value={Math.min(100, summary.sickRate * 4)}
+              indicatorClassName="bg-[#D13B38]"
+            />
+          </CardContent>
+        </Card>
+
+        <section className="hs-insight-hero flex flex-col justify-between p-5 text-white">
+          <div className="relative z-10 flex items-center justify-between">
+            <span className="text-[14px] font-medium">Cycle Students</span>
+            <Users className="h-4 w-4 text-white/90" />
+          </div>
+          <div className="relative z-10 mt-3 flex flex-wrap items-end justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[32px] leading-none font-normal tabular-nums">
+                {students.length}
+              </p>
+              <p className="mt-1.5 text-[12px] text-white/85">{periodLabel}</p>
+            </div>
+            <Button
+              size="sm"
+              variant="white"
+              onClick={() => openBreakdown('attendance')}
+              className="shrink-0"
+            >
+              Breakdown
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      {/* Attendance Recap Table Card */}
+      <Card className="w-full max-w-full overflow-x-hidden">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#0F172A]">
+                <FileSpreadsheet className="size-4" />
+              </span>
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#0F172A]">
+                  Student Attendance Recap
+                </h2>
+                <p className="text-[12px] text-[#64748B]">
+                  Click any student row or Detail button to inspect attendance, excused, and sick records.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Mode Switch: Single Day vs Range */}
+              <ToggleGroup
+                type="single"
+                value={pickerMode}
+                onValueChange={(v) => {
+                  if (v) setPickerMode(v as DatePickerMode);
+                }}
+              >
+                <ToggleGroupItem value="single">Single Day</ToggleGroupItem>
+                <ToggleGroupItem value="range">Range</ToggleGroupItem>
+              </ToggleGroup>
+
+              {/* Shadcn Calendar Popover Picker */}
+              <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="gap-2 font-medium tabular-nums">
+                    <CalendarIcon className="size-3.5 text-[#2D73DB]" />
+                    <span>{periodLabel}</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-auto p-0">
+                  {pickerMode === 'range' && (
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-[#F1F5F9] px-3 py-2.5">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setDateRange({
+                            from: new Date(2026, 11, 1),
+                            to: new Date(2026, 11, 7),
+                          });
+                          setCalendarOpen(false);
+                        }}
+                        className="h-7 px-2.5 text-[11px]"
+                      >
+                        Last 7 Days
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setDateRange({
+                            from: new Date(2026, 11, 1),
+                            to: new Date(2026, 11, 14),
+                          });
+                          setCalendarOpen(false);
+                        }}
+                        className="h-7 px-2.5 text-[11px]"
+                      >
+                        Dec 01 – 14
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setDateRange({
+                            from: new Date(2026, 10, 16),
+                            to: new Date(2026, 10, 30),
+                          });
+                          setCalendarOpen(false);
+                        }}
+                        className="h-7 px-2.5 text-[11px]"
+                      >
+                        Nov 16 – 30
+                      </Button>
+                    </div>
+                  )}
+
+                  {pickerMode === 'single' ? (
+                    <Calendar
+                      mode="single"
+                      selected={singleDate}
+                      defaultMonth={singleDate}
+                      onSelect={(day) => {
+                        if (day) {
+                          setSingleDate(day);
+                          setCalendarOpen(false);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <Calendar
+                      mode="range"
+                      selected={dateRange}
+                      defaultMonth={dateRange?.from}
+                      onSelect={(range) => setDateRange(range)}
+                    />
+                  )}
+                </PopoverContent>
+              </Popover>
+
+              <Button onClick={exportCsv} size="sm">
+                <Download className="size-4" />
+                Export CSV
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <Tabs value={filterTab} onValueChange={(v) => setFilterTab(v as RecapFilterTab)}>
+              <TabsList>
+                <TabsTrigger value="all">All ({studentStats.length})</TabsTrigger>
+                <TabsTrigger value="excused">
+                  Excused ({studentStats.filter((r) => r.excusedDays > 0).length})
+                </TabsTrigger>
+                <TabsTrigger value="sick">
+                  Sick ({studentStats.filter((r) => r.sickDays > 0).length})
+                </TabsTrigger>
+                <TabsTrigger value="alpha">
+                  Alpha ({studentStats.filter((r) => r.alphaDays > 0).length})
+                </TabsTrigger>
+                <TabsTrigger value="late">
+                  Late Arrivals ({studentStats.filter((r) => r.st.lateCountMonth > 0).length})
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          <Table className="min-w-[780px]">
+            <TableHeader>
+              <TableRow className="border-b border-[#F1F5F9] hover:bg-transparent">
+                <TableHead>Student</TableHead>
+                <TableHead>Attendance Rate</TableHead>
+                <TableHead>Excused</TableHead>
+                <TableHead>Sick</TableHead>
+                <TableHead>Alpha</TableHead>
+                <TableHead>Late Flags</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredRows.map((row) => (
+                <TableRow
+                  key={row.st.id}
+                  onClick={() => setDetailStudentId(row.st.id)}
+                  className="cursor-pointer"
+                >
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <PortraitAvatar seed={row.st.portraitSeed} name={row.st.name} size="md" />
+                      <div>
+                        <div className="text-[13px] font-semibold text-[#0F172A]">
+                          {row.st.name}
+                        </div>
+                        <div className="text-[11px] text-[#64748B]">
+                          {row.st.classGroup}
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="flex w-32 items-center gap-2.5">
+                      <Progress
+                        value={row.attendanceRate}
+                        className="h-1.5 flex-1"
+                        indicatorClassName={
+                          row.attendanceRate >= 85 ? 'bg-[#0D8A5A]' : 'bg-[#2D73DB]'
+                        }
+                      />
+                      <span className="text-[12px] font-semibold text-[#0F172A] tabular-nums">
+                        {row.attendanceRate}%
+                      </span>
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    {row.excusedDays > 0 ? (
+                      <Badge variant="outline" className="border-[#93C5FD] text-[#1D4ED8]">
+                        {row.excusedDays}d ({row.excusedRate}%)
+                      </Badge>
+                    ) : (
+                      <span className="text-[12px] text-[#94A3B8]">—</span>
+                    )}
+                  </TableCell>
+
+                  <TableCell>
+                    {row.sickDays > 0 ? (
+                      <Badge variant="softDestructive">
+                        {row.sickDays}d ({row.sickRate}%)
+                      </Badge>
+                    ) : (
+                      <span className="text-[12px] text-[#94A3B8]">—</span>
+                    )}
+                  </TableCell>
+
+                  <TableCell>
+                    {row.alphaDays > 0 ? (
+                      <Badge variant="destructive">
+                        {row.alphaDays}d ({row.alphaRate}%)
+                      </Badge>
+                    ) : (
+                      <span className="text-[12px] text-[#94A3B8]">—</span>
+                    )}
+                  </TableCell>
+
+                  <TableCell className="text-[13px] text-[#475569] tabular-nums">
+                    {row.st.lateCountMonth} this mo
+                  </TableCell>
+
+                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDetailStudentId(row.st.id)}
+                    >
+                      <Eye className="size-3.5" />
+                      Detail
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {/* Shadcn Sheet 1: Per-Student Attendance Recap Detail */}
+      <Sheet
+        open={!!selectedDetail}
+        onOpenChange={(open) => {
+          if (!open) setDetailStudentId(null);
+        }}
+      >
+        <SheetContent className="sm:max-w-lg">
+          {selectedDetail && (
+            <>
+              <SheetHeader>
+                <div className="flex items-center gap-3">
+                  <PortraitAvatar
+                    seed={selectedDetail.st.portraitSeed}
+                    name={selectedDetail.st.name}
+                    size="lg"
+                  />
+                  <div className="min-w-0">
+                    <SheetTitle>{selectedDetail.st.name}</SheetTitle>
+                    <SheetDescription>
+                      {selectedDetail.st.classGroup}
+                    </SheetDescription>
+                  </div>
+                </div>
+              </SheetHeader>
+
+              <div className="mt-5 grid grid-cols-3 gap-2.5">
+                <div className="rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-3">
+                  <p className="text-[11px] font-medium text-[#64748B]">Attendance</p>
+                  <p className="mt-1 text-[18px] font-semibold text-[#0D8A5A] tabular-nums">
+                    {selectedDetail.attendanceRate}%
+                  </p>
+                  <Progress
+                    value={selectedDetail.attendanceRate}
+                    className="mt-2 h-1.5"
+                    indicatorClassName="bg-[#0D8A5A]"
+                  />
+                </div>
+                <div className="rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-3">
+                  <p className="text-[11px] font-medium text-[#64748B]">Excused</p>
+                  <p className="mt-1 text-[18px] font-semibold text-[#2D73DB] tabular-nums">
+                    {selectedDetail.excusedRate}%
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#64748B]">
+                    {selectedDetail.excusedDays} days
+                  </p>
+                </div>
+                <div className="rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-3">
+                  <p className="text-[11px] font-medium text-[#64748B]">Sick Leave</p>
+                  <p className="mt-1 text-[18px] font-semibold text-[#D13B38] tabular-nums">
+                    {selectedDetail.sickRate}%
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#64748B]">
+                    {selectedDetail.sickDays} days
+                  </p>
+                </div>
+              </div>
+
+              <Tabs defaultValue="summary" className="mt-5 flex flex-1 flex-col overflow-hidden">
+                <TabsList className="w-full">
+                  <TabsTrigger value="summary" className="flex-1">
+                    Summary
+                  </TabsTrigger>
+                  <TabsTrigger value="leave" className="flex-1">
+                    Excused &amp; Sick ({selectedDetail.stLeaves.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="scans" className="flex-1">
+                    Scan Logs ({selectedStudentScans.length})
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="summary" className="mt-4 space-y-3">
+                  <div className="rounded-[16px] border border-[#E6EAF0] bg-white p-4 text-[13px]">
+                    <div className="flex justify-between py-1.5">
+                      <span className="text-[#64748B]">Student ID</span>
+                      <span className="font-mono font-semibold text-[#0F172A]">
+                        {selectedDetail.st.studentCode}
+                      </span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between py-1.5">
+                      <span className="text-[#64748B]">Present Days</span>
+                      <span className="font-semibold text-[#0D8A5A] tabular-nums">
+                        {selectedDetail.presentDays} / {scheduledDays} days
+                      </span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between py-1.5">
+                      <span className="text-[#64748B]">Alpha (Unexcused)</span>
+                      <span
+                        className={
+                          selectedDetail.alphaDays > 0
+                            ? 'font-semibold text-[#D13B38] tabular-nums'
+                            : 'font-medium text-[#0F172A] tabular-nums'
+                        }
+                      >
+                        {selectedDetail.alphaDays} days ({selectedDetail.alphaRate}%)
+                      </span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between py-1.5">
+                      <span className="text-[#64748B]">Late Arrivals</span>
+                      <span className="font-semibold text-[#0F172A] tabular-nums">
+                        {selectedDetail.st.lateCountMonth} times ({selectedDetail.punctuality}% on-time)
+                      </span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between py-1.5">
+                      <span className="text-[#64748B]">Last QR Station</span>
+                      <span className="font-medium text-[#0F172A]">
+                        {selectedDetail.st.lastStation}
+                      </span>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="leave" className="mt-4 flex-1 overflow-hidden">
+                  <ScrollArea className="h-[270px] pr-3">
+                    {selectedDetail.stLeaves.length === 0 ? (
+                      <p className="rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-4 text-[13px] text-[#64748B]">
+                        No excused or sick leave records for this period.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {selectedDetail.stLeaves.map((lv) => (
+                          <div
+                            key={lv.id}
+                            className="rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-3.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <Badge
+                                variant={
+                                  lv.leaveType === 'Sick Leave' ? 'softDestructive' : 'cobalt'
+                                }
+                              >
+                                {lv.leaveType}
+                              </Badge>
+                              <Badge
+                                variant={
+                                  lv.approvalStatus === 'Approved' ? 'softSuccess' : 'warning'
+                                }
+                              >
+                                {lv.approvalStatus}
+                              </Badge>
+                            </div>
+                            <p className="mt-2 text-[12.5px] font-semibold text-[#0F172A]">
+                              {lv.dateRange} ({lv.days} days)
+                            </p>
+                            <p className="mt-1 text-[12px] text-[#475569]">{lv.reason}</p>
+                            {lv.approvalStatus === 'Pending' && (
+                              <div className="mt-2.5 flex gap-2">
+                                <Button
+                                  size="sm"
+                                  onClick={() => updateLeaveStatus(lv.id, 'Approved')}
+                                >
+                                  Approve
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => updateLeaveStatus(lv.id, 'Declined')}
+                                >
+                                  Decline
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="scans" className="mt-4 flex-1 overflow-hidden">
+                  <ScrollArea className="h-[270px] pr-3">
+                    {selectedStudentScans.length === 0 ? (
+                      <p className="rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-4 text-[13px] text-[#64748B]">
+                        No QR scan logs recorded today.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[#F1F5F9]">
+                        {selectedStudentScans.map((ev) => (
+                          <div
+                            key={ev.id}
+                            className="flex items-center justify-between gap-2 py-2.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <QrCode className="size-4 shrink-0 text-[#2D73DB]" />
+                              <div className="min-w-0">
+                                <p className="truncate text-[13px] font-medium text-[#0F172A]">
+                                  {ev.stationName}
+                                </p>
+                                <p className="text-[11px] text-[#64748B]">
+                                  {ev.direction} · {ev.scanMethod}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="text-[12px] text-[#64748B] tabular-nums">
+                              {ev.timeLabel}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </ScrollArea>
+                </TabsContent>
+              </Tabs>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* Shadcn Sheet 2: Category Breakdown (Attendance / Excused / Sick) */}
+      <Sheet open={breakdownOpen} onOpenChange={setBreakdownOpen}>
+        <SheetContent className="sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>Attendance, Excused &amp; Sick Breakdown</SheetTitle>
+            <SheetDescription>
+              Percentage and student list for {periodLabel}.
+            </SheetDescription>
+          </SheetHeader>
+
+          <Tabs
+            value={breakdownTab}
+            onValueChange={(v) => setBreakdownTab(v as BreakdownTab)}
+            className="mt-5 flex flex-1 flex-col overflow-hidden"
+          >
+            <TabsList className="w-full">
+              <TabsTrigger value="attendance" className="flex-1">
+                Present ({summary.attendanceRate}%)
+              </TabsTrigger>
+              <TabsTrigger value="excused" className="flex-1">
+                Excused ({summary.excusedRate}%)
+              </TabsTrigger>
+              <TabsTrigger value="sick" className="flex-1">
+                Sick ({summary.sickRate}%)
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="attendance" className="mt-4 flex-1 overflow-hidden">
+              <ScrollArea className="h-[420px] pr-3">
+                <div className="space-y-2.5">
+                  {studentStats.map((r) => (
+                    <button
+                      key={r.st.id}
+                      type="button"
+                      onClick={() => {
+                        setBreakdownOpen(false);
+                        setDetailStudentId(r.st.id);
+                      }}
+                      className="flex w-full items-center justify-between gap-3 rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-3 text-left transition-colors hover:border-[#93C5FD]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <PortraitAvatar seed={r.st.portraitSeed} name={r.st.name} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold text-[#0F172A]">
+                            {r.st.name}
+                          </p>
+                          <p className="text-[11px] text-[#64748B]">
+                            {r.presentDays} / {scheduledDays} days · {r.st.classGroup}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant={r.attendanceRate >= 85 ? 'softSuccess' : 'warning'}>
+                        {r.attendanceRate}%
+                      </Badge>
+                    </button>
+                  ))}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent value="excused" className="mt-4 flex-1 overflow-hidden">
+              <ScrollArea className="h-[420px] pr-3">
+                <div className="space-y-2.5">
+                  {leaveRequests
+                    .filter((lv) => lv.leaveType !== 'Sick Leave')
+                    .map((lv) => (
+                      <div
+                        key={lv.id}
+                        className="rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                            {lv.studentName}
+                          </span>
+                          <Badge variant="cobalt">{lv.leaveType}</Badge>
+                        </div>
+                        <p className="mt-1 text-[12px] text-[#475569]">
+                          {lv.dateRange} · {lv.days} days
+                        </p>
+                        <p className="mt-1 text-[12px] text-[#64748B]">{lv.reason}</p>
+                      </div>
+                    ))}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent value="sick" className="mt-4 flex-1 overflow-hidden">
+              <ScrollArea className="h-[420px] pr-3">
+                <div className="space-y-2.5">
+                  {leaveRequests
+                    .filter((lv) => lv.leaveType === 'Sick Leave')
+                    .map((lv) => (
+                      <div
+                        key={lv.id}
+                        className="rounded-[14px] border border-[#FECACA] bg-[#FEF2F2]/60 p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13.5px] font-semibold text-[#0F172A]">
+                            {lv.studentName}
+                          </span>
+                          <Badge variant="softDestructive">Sick · {lv.days} days</Badge>
+                        </div>
+                        <p className="mt-1 text-[12px] text-[#475569]">{lv.dateRange}</p>
+                        <p className="mt-1 text-[12px] text-[#64748B]">{lv.reason}</p>
+                      </div>
+                    ))}
+                </div>
+              </ScrollArea>
+            </TabsContent>
+          </Tabs>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+};
