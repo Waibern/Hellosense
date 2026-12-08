@@ -5,44 +5,56 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
-  buildInitialSeedData,
-  DEMO_ARTICLES,
-  DEMO_USER,
-} from '../data/seed';
-import {
   computeAttendanceSummary,
   DEFAULT_SHIFT_POLICY,
-  determineCheckInStatus,
-  evaluateAlphaRecords,
   formatDateKey,
-  formatIndonesianDate,
-  formatWibTime,
   parseQrPayload,
 } from '../lib/attendance-engine';
+import { supabase } from '../lib/supabase';
+import { buildStudentNotifications } from '../lib/supabaseMappers';
+import {
+  fetchStudentPortalData,
+  insertStudentLeave,
+  restoreStudentSession,
+  sendStudentPasswordReset,
+  signInStudent,
+  signOutStudent,
+  submitQrScanRpc,
+  uploadLeaveAttachment,
+  type GateRuntimePolicy,
+} from '../services/studentService';
 import type {
-  ArticleItem,
   AttendanceRecord,
   AttendanceSummary,
   LeaveRequest,
   LeaveType,
   NotificationItem,
-  ShiftPolicy,
   UserProfile,
 } from '../types/attendance';
 
-const STORAGE_KEY = 'hellosense_student_state_v2';
+const READ_NOTIFS_KEY = 'hellosense_read_notifs_v1';
 
-interface PersistedState {
-  isAuthenticated: boolean;
-  user: UserProfile;
-  policy: ShiftPolicy;
-  records: AttendanceRecord[];
-  leaves: LeaveRequest[];
-  notifications: NotificationItem[];
-}
+const EMPTY_USER: UserProfile = {
+  id: '',
+  name: '',
+  role: 'Siswa',
+  department: '',
+  email: '',
+  employeeCode: '',
+  avatarInitials: 'HS',
+  accountStatus: 'Active',
+};
+
+const DEFAULT_GATE_POLICY: GateRuntimePolicy = {
+  ...DEFAULT_SHIFT_POLICY,
+  qrMode: 'Dynamic 5s',
+  status: 'Online',
+  gateName: 'Main Gate QR A1',
+};
 
 export interface ScanQrResult {
   success: boolean;
@@ -55,18 +67,18 @@ interface AttendanceContextValue {
   hydrated: boolean;
   isAuthenticated: boolean;
   user: UserProfile;
-  policy: ShiftPolicy;
+  policy: GateRuntimePolicy;
   records: AttendanceRecord[];
   leaves: LeaveRequest[];
-  articles: ArticleItem[];
   notifications: NotificationItem[];
   unreadCount: number;
   todayRecord: AttendanceRecord | undefined;
   summaryThisMonth: AttendanceSummary;
-  login: (email: string, password: string) => { ok: boolean; error?: string };
-  logout: () => void;
-  updatePolicy: (next: Partial<ShiftPolicy>) => void;
-  scanQrAttendance: (rawQr: string, customNow?: Date) => ScanQrResult;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  refreshData: () => Promise<void>;
+  scanQrAttendance: (rawQr: string) => Promise<ScanQrResult>;
   submitLeaveRequest: (input: {
     type: LeaveType;
     startDate: string;
@@ -74,11 +86,9 @@ interface AttendanceContextValue {
     reason: string;
     attachmentName?: string;
     attachmentUri?: string;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<{ ok: boolean; error?: string }>;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
-  simulateAlphaToday: () => void;
-  resetDemoData: () => Promise<void>;
 }
 
 const AttendanceContext = createContext<AttendanceContextValue | null>(null);
@@ -89,145 +99,158 @@ export function AttendanceProvider({
   children: React.ReactNode;
 }) {
   const [hydrated, setHydrated] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<UserProfile>(DEMO_USER);
-  const [policy, setPolicy] = useState<ShiftPolicy>(DEFAULT_SHIFT_POLICY);
+  const [authUserId, setAuthUserId] = useState<string | null>(null);
+  const [user, setUser] = useState<UserProfile>(EMPTY_USER);
+  const [policy, setPolicy] = useState<GateRuntimePolicy>(DEFAULT_GATE_POLICY);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [readNotifIds, setReadNotifIds] = useState<Set<string>>(new Set());
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const persistState = useCallback(async (next: PersistedState) => {
-    try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage write errors in restricted web/private contexts
-    }
+  const loadPortalData = useCallback(async (uid: string, studentId: string) => {
+    const portal = await fetchStudentPortalData(uid, studentId);
+    setUser(portal.profile);
+    setPolicy(portal.policy);
+    setRecords(portal.records);
+    setLeaves(portal.leaves);
   }, []);
 
-  const hydrate = useCallback(async () => {
-    const now = new Date();
+  const refreshData = useCallback(async () => {
+    if (!authUserId || !user.id) return;
     try {
-      const raw = await AsyncStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PersistedState>;
-        const activePolicy = parsed.policy || DEFAULT_SHIFT_POLICY;
-        const activeLeaves = parsed.leaves || [];
-        const alphaEval = evaluateAlphaRecords(
-          parsed.records || [],
-          now,
-          activePolicy,
-          [],
-          false,
-          activeLeaves
-        );
-        const nextNotifs = [...(parsed.notifications || [])];
-        if (alphaEval.newlyMarkedAlphaDates.length > 0) {
-          nextNotifs.unshift({
-            id: `notif-alpha-${Date.now()}`,
-            title: 'Status Alpha Otomatis',
-            subtitle: `${alphaEval.newlyMarkedAlphaDates.length} hari kerja tanpa presensi QR ditandai Alpha.`,
-            dateLabel: 'Baru saja',
-            type: 'alpha',
-            read: false,
-          });
+      await loadPortalData(authUserId, user.id);
+    } catch {
+      // Keep current snapshot on transient network hiccup
+    }
+  }, [authUserId, user.id, loadPortalData]);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const rawReads = await AsyncStorage.getItem(READ_NOTIFS_KEY);
+        if (rawReads && mounted) {
+          setReadNotifIds(new Set(JSON.parse(rawReads) as string[]));
         }
-        setIsAuthenticated(Boolean(parsed.isAuthenticated));
-        setUser(parsed.user ? { ...DEMO_USER, ...parsed.user } : DEMO_USER);
-        setPolicy(activePolicy);
-        setRecords(alphaEval.records);
-        setLeaves(activeLeaves);
-        setNotifications(nextNotifs);
-        setHydrated(true);
-        return;
+      } catch {
+        // Ignore storage error
       }
-    } catch {
-      // Fall back to fresh seed data
-    }
 
-    const seeded = buildInitialSeedData(now);
-    const evaluated = evaluateAlphaRecords(
-      seeded.records,
-      now,
-      DEFAULT_SHIFT_POLICY,
-      [],
-      false,
-      seeded.leaves
-    );
-    setIsAuthenticated(false);
-    setUser(DEMO_USER);
-    setPolicy(DEFAULT_SHIFT_POLICY);
-    setRecords(evaluated.records);
-    setLeaves(seeded.leaves);
-    setNotifications(seeded.notifications);
-    setHydrated(true);
-  }, []);
+      try {
+        const session = await restoreStudentSession();
+        if (session && mounted) {
+          setAuthUserId(session.authUserId);
+          setUser(session.profile);
+          await loadPortalData(session.authUserId, session.profile.id);
+        }
+      } finally {
+        if (mounted) setHydrated(true);
+      }
+    })();
 
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+    if (!supabase) return () => { mounted = false; };
 
-  useEffect(() => {
-    if (!hydrated) return;
-    persistState({
-      isAuthenticated,
-      user,
-      policy,
-      records,
-      leaves,
-      notifications,
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setAuthUserId(null);
+        setUser(EMPTY_USER);
+        setRecords([]);
+        setLeaves([]);
+      }
     });
-  }, [
-    hydrated,
-    isAuthenticated,
-    user,
-    policy,
-    records,
-    leaves,
-    notifications,
-    persistState,
-  ]);
 
-  const login = useCallback((email: string, password: string) => {
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      return { ok: false, error: 'Masukkan alamat email yang valid.' };
-    }
-    if (password.trim().length < 6) {
-      return { ok: false, error: 'Password minimal 6 karakter.' };
-    }
-    setUser((prev) => ({
-      ...prev,
-      email: cleanEmail,
-    }));
-    setIsAuthenticated(true);
-    return { ok: true };
-  }, []);
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [loadPortalData]);
 
-  const logout = useCallback(() => {
-    setIsAuthenticated(false);
-  }, []);
+  useEffect(() => {
+    if (!authUserId || !user.id || !supabase) return;
 
-  const updatePolicy = useCallback(
-    (next: Partial<ShiftPolicy>) => {
-      setPolicy((prev) => {
-        const merged = { ...prev, ...next };
-        const evaluated = evaluateAlphaRecords(
-          records.filter((r) => !(r.date === formatDateKey(new Date()) && r.status === 'alpha' && r.autoGenerated)),
-          new Date(),
-          merged,
-          [],
-          false,
-          leaves
-        );
-        setRecords(evaluated.records);
-        return merged;
-      });
+    const scheduleRefresh = () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = setTimeout(() => {
+        refreshData();
+      }, 250);
+    };
+
+    const channel = supabase
+      .channel(`hellosense-student-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'attendance',
+          filter: `student_id=eq.${user.id}`,
+        },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'leaves',
+          filter: `student_id=eq.${user.id}`,
+        },
+        scheduleRefresh
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'students',
+          filter: `id=eq.${user.id}`,
+        },
+        scheduleRefresh
+      )
+      .subscribe();
+
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      supabase?.removeChannel(channel);
+    };
+  }, [authUserId, user.id, refreshData]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const res = await signInStudent(email, password);
+      if (!res.ok || !res.profile || !res.authUserId) {
+        return { ok: false, error: res.error || 'Gagal login.' };
+      }
+      setAuthUserId(res.authUserId);
+      setUser(res.profile);
+      try {
+        await loadPortalData(res.authUserId, res.profile.id);
+      } catch (err) {
+        return {
+          ok: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Berhasil login, tetapi gagal memuat data presensi.',
+        };
+      }
+      return { ok: true };
     },
-    [records, leaves]
+    [loadPortalData]
   );
 
+  const logout = useCallback(async () => {
+    await signOutStudent();
+    setAuthUserId(null);
+    setUser(EMPTY_USER);
+    setRecords([]);
+    setLeaves([]);
+  }, []);
+
   const scanQrAttendance = useCallback(
-    (rawQr: string, customNow?: Date): ScanQrResult => {
+    async (rawQr: string): Promise<ScanQrResult> => {
       if (user.accountStatus === 'Suspended') {
         return {
           success: false,
@@ -235,85 +258,47 @@ export function AttendanceProvider({
         };
       }
 
-      const now = customNow || new Date();
-      const parsed = parseQrPayload(rawQr, now, { requireDynamic: true });
+      const requireDynamic = policy.qrMode !== 'Static Poster';
+      const parsed = parseQrPayload(rawQr, new Date(), { requireDynamic });
       if (!parsed.valid) {
         return { success: false, error: parsed.error };
       }
 
-      const todayKey = formatDateKey(now);
-      const timeLabel = formatWibTime(now);
-      const existing = records.find((r) => r.date === todayKey);
-
-      const approvedLeaveToday = leaves.find(
-        (lv) =>
-          lv.status === 'Disetujui' &&
-          todayKey >= lv.startDate &&
-          todayKey <= lv.endDate
-      );
-
-      if (
-        approvedLeaveToday ||
-        (existing && (existing.status === 'izin' || existing.status === 'sakit'))
-      ) {
-        const leaveLabel =
-          approvedLeaveToday?.type ?? (existing?.status === 'sakit' ? 'sakit' : 'izin');
+      const rpcRes = await submitQrScanRpc(parsed);
+      if (!rpcRes.ok) {
         return {
           success: false,
-          error: `Hari ini Anda sedang tercatat ${leaveLabel.toUpperCase()} yang disetujui.`,
+          error: rpcRes.error || 'Presensi QR ditolak oleh server.',
         };
       }
 
-      if (existing && existing.checkInTime) {
-        return {
-          success: false,
-          error: `Anda sudah melakukan Absen Masuk hari ini (${existing.checkInTime}).`,
-        };
-      }
-
-      const status = determineCheckInStatus(now, policy);
-      const newRecord: AttendanceRecord = {
+      await refreshData();
+      const todayKey = formatDateKey(new Date());
+      const freshRecord: AttendanceRecord = {
         date: todayKey,
-        status,
-        checkInTime: timeLabel,
-        qrLocation: parsed.location,
+        status: rpcRes.status === 'Late Check-in' ? 'terlambat' : 'hadir',
+        checkInTime: new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Jakarta',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).format(new Date(rpcRes.checkedInAt || Date.now())) + ' WIB',
+        qrLocation: parsed.location || policy.gateName,
         qrCodeValue: parsed.code,
         note:
-          status === 'terlambat'
+          rpcRes.status === 'Late Check-in'
             ? `Check-in melewati batas ${policy.onTimeLimit} WIB`
             : 'Presensi QR tercatat tepat waktu',
         autoGenerated: false,
       };
 
-      setRecords((prev) => {
-        const filtered = prev.filter((r) => r.date !== todayKey);
-        return [newRecord, ...filtered].sort((a, b) =>
-          b.date.localeCompare(a.date)
-        );
-      });
-
-      setNotifications((prev) => [
-        {
-          id: `notif-in-${Date.now()}`,
-          title:
-            status === 'hadir'
-              ? 'Absen Masuk Berhasil'
-              : 'Absen Masuk (Terlambat)',
-          subtitle: `Scan QR di ${parsed.location} • ${timeLabel}`,
-          dateLabel: 'Baru saja',
-          type: status === 'hadir' ? 'success' : 'warning',
-          read: false,
-        },
-        ...prev,
-      ]);
-
-      return { success: true, action: 'check_in', record: newRecord };
+      return { success: true, action: 'check_in', record: freshRecord };
     },
-    [records, leaves, policy, user.accountStatus]
+    [user.accountStatus, policy.qrMode, policy.gateName, policy.onTimeLimit, refreshData]
   );
 
   const submitLeaveRequest = useCallback(
-    (input: {
+    async (input: {
       type: LeaveType;
       startDate: string;
       endDate: string;
@@ -321,6 +306,9 @@ export function AttendanceProvider({
       attachmentName?: string;
       attachmentUri?: string;
     }) => {
+      if (!authUserId || !user.id) {
+        return { ok: false, error: 'Sesi siswa tidak aktif.' };
+      }
       if (!input.startDate || !input.endDate) {
         return { ok: false, error: 'Tanggal mulai dan selesai wajib diisi.' };
       }
@@ -337,93 +325,67 @@ export function AttendanceProvider({
         };
       }
 
-      const now = new Date();
-      const newLeave: LeaveRequest = {
-        id: `lv-${Date.now()}`,
-        type: input.type,
-        startDate: input.startDate,
-        endDate: input.endDate,
-        reason: input.reason.trim(),
-        attachmentName: input.attachmentName,
-        attachmentUri: input.attachmentUri,
-        status: 'Menunggu',
-        createdAt: `${formatIndonesianDate(now)} • ${formatWibTime(now)}`,
-      };
+      try {
+        let attachmentPath: string | undefined;
+        if (input.attachmentUri) {
+          attachmentPath = await uploadLeaveAttachment(
+            authUserId,
+            input.attachmentUri,
+            input.attachmentName
+          );
+        }
 
-      setLeaves((prev) => [newLeave, ...prev]);
-      setNotifications((prev) => [
-        {
-          id: `notif-lv-${Date.now()}`,
-          title: `Pengajuan ${input.type === 'izin' ? 'Izin' : 'Sakit'} Terkirim`,
-          subtitle: `Tanggal ${input.startDate}${
-            input.endDate !== input.startDate ? ` s/d ${input.endDate}` : ''
-          } menunggu persetujuan wali kelas/admin.`,
-          dateLabel: 'Baru saja',
-          type: 'info',
-          read: false,
-        },
-        ...prev,
-      ]);
-      return { ok: true };
+        await insertStudentLeave({
+          studentId: user.id,
+          type: input.type,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          reason: input.reason,
+          attachmentName: input.attachmentName,
+          attachmentPath,
+        });
+
+        await refreshData();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal mengirim pengajuan.',
+        };
+      }
     },
-    []
+    [authUserId, user.id, refreshData]
   );
 
-  const markNotificationRead = useCallback((id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+  const persistReadSet = useCallback((next: Set<string>) => {
+    AsyncStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(Array.from(next))).catch(() => {});
   }, []);
+
+  const notifications = useMemo(
+    () => buildStudentNotifications(records, leaves, policy, readNotifIds),
+    [records, leaves, policy, readNotifIds]
+  );
+
+  const markNotificationRead = useCallback(
+    (id: string) => {
+      setReadNotifIds((prev) => {
+        const next = new Set(prev);
+        next.add(id);
+        persistReadSet(next);
+        return next;
+      });
+    },
+    [persistReadSet]
+  );
 
   const markAllNotificationsRead = useCallback(() => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  }, []);
-
-  const simulateAlphaToday = useCallback(() => {
-    const now = new Date();
-    const todayKey = formatDateKey(now);
-    const hasToday = records.some((r) => r.date === todayKey);
-    if (hasToday) return;
-
-    const alphaRecord: AttendanceRecord = {
-      date: todayKey,
-      status: 'alpha',
-      note: `Simulasi melewati batas ${policy.alphaCutoff} WIB tanpa scan QR`,
-      autoGenerated: true,
-    };
-
-    setRecords((prev) =>
-      [alphaRecord, ...prev].sort((a, b) => b.date.localeCompare(a.date))
-    );
-    setNotifications((prev) => [
-      {
-        id: `notif-alpha-sim-${Date.now()}`,
-        title: 'Peringatan Alpha Hari Ini',
-        subtitle: `Anda tidak melakukan scan QR sebelum ${policy.alphaCutoff} WIB.`,
-        dateLabel: 'Baru saja',
-        type: 'alpha',
-        read: false,
-      },
-      ...prev,
-    ]);
-  }, [records, policy.alphaCutoff]);
-
-  const resetDemoData = useCallback(async () => {
-    const now = new Date();
-    const seeded = buildInitialSeedData(now);
-    const evaluated = evaluateAlphaRecords(
-      seeded.records,
-      now,
-      policy,
-      [],
-      false,
-      seeded.leaves
-    );
-    setPolicy(DEFAULT_SHIFT_POLICY);
-    setRecords(evaluated.records);
-    setLeaves(seeded.leaves);
-    setNotifications(seeded.notifications);
-  }, [policy]);
+    setReadNotifIds((prev) => {
+      const next = new Set(prev);
+      for (const n of notifications) next.add(n.id);
+      persistReadSet(next);
+      return next;
+    });
+  }, [notifications, persistReadSet]);
 
   const todayKey = formatDateKey(new Date());
   const todayRecord = useMemo(
@@ -445,29 +407,27 @@ export function AttendanceProvider({
   const value = useMemo<AttendanceContextValue>(
     () => ({
       hydrated,
-      isAuthenticated,
+      isAuthenticated: Boolean(authUserId && user.id),
       user,
       policy,
       records,
       leaves,
-      articles: DEMO_ARTICLES,
       notifications,
       unreadCount,
       todayRecord,
       summaryThisMonth,
       login,
       logout,
-      updatePolicy,
+      sendPasswordReset: sendStudentPasswordReset,
+      refreshData,
       scanQrAttendance,
       submitLeaveRequest,
       markNotificationRead,
       markAllNotificationsRead,
-      simulateAlphaToday,
-      resetDemoData,
     }),
     [
       hydrated,
-      isAuthenticated,
+      authUserId,
       user,
       policy,
       records,
@@ -478,13 +438,11 @@ export function AttendanceProvider({
       summaryThisMonth,
       login,
       logout,
-      updatePolicy,
+      refreshData,
       scanQrAttendance,
       submitLeaveRequest,
       markNotificationRead,
       markAllNotificationsRead,
-      simulateAlphaToday,
-      resetDemoData,
     ]
   );
 

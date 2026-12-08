@@ -49,18 +49,6 @@ export interface LeaveRequest {
   createdAt: string;
 }
 
-export interface ArticleItem {
-  id: string;
-  title: string;
-  summary: string;
-  content: string[];
-  author: string;
-  dateLabel: string;
-  category: string;
-  accentColor: string;
-  readMinutes: number;
-}
-
 export interface NotificationItem {
   id: string;
   title: string;

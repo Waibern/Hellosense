@@ -43,7 +43,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --test src/lib/__tests__/attendance-engine.test.ts"
+    "test": "node --test src/lib/__tests__/*.test.ts"
   },
   "private": true
 }

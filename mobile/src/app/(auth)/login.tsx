@@ -59,25 +59,32 @@ const CARD_W = Math.min(SCREEN_W - 48, 380);
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { login } = useAttendance();
+  const { login, sendPasswordReset } = useAttendance();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const [slideIndex, setSlideIndex] = useState(0);
-  const [email, setEmail] = useState('maria.moore@school.edu');
-  const [password, setPassword] = useState('hellosense123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const [infoVisible, setInfoVisible] = useState(false);
   const [forgotVisible, setForgotVisible] = useState(false);
-  const [resetEmail, setResetEmail] = useState('maria.moore@school.edu');
+  const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
+  const [resetError, setResetError] = useState('');
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     setError('');
-    const res = login(email, password);
-    if (!res.ok) {
-      setError(res.error || 'Gagal login.');
+    setSubmitting(true);
+    try {
+      const res = await login(email, password);
+      if (!res.ok) {
+        setError(res.error || 'Gagal login.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -257,24 +264,12 @@ export default function LoginScreen() {
             </View>
 
             <Button
-              label="Login"
+              label={submitting ? 'Memproses...' : 'Login'}
               size="lg"
               className="mt-2"
+              disabled={submitting}
               onPress={handleLogin}
             />
-
-            <Pressable
-              onPress={() => {
-                setEmail('maria.moore@school.edu');
-                setPassword('hellosense123');
-                setError('');
-              }}
-              className="py-2 items-center"
-            >
-              <Text className="text-[12.5px] text-slate-400">
-                Akun Demo Siswa sudah terisi • Ketuk Login untuk masuk
-              </Text>
-            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -328,6 +323,13 @@ export default function LoginScreen() {
           autoCapitalize="none"
           leftIcon={<Mail size={18} color="#64748B" />}
         />
+        {resetError ? (
+          <View className="mt-3 p-3.5 rounded-2xl bg-red-50 border border-red-200">
+            <Text className="text-[13px] font-medium text-red-700">
+              {resetError}
+            </Text>
+          </View>
+        ) : null}
         {resetSent ? (
           <View className="mt-3 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
             <Text className="text-[13px] font-medium text-emerald-700">
@@ -338,11 +340,17 @@ export default function LoginScreen() {
         <Button
           label={resetSent ? 'Tutup' : 'Kirim Tautan Reset'}
           className="mt-4"
-          onPress={() => {
+          onPress={async () => {
             if (resetSent) {
               setForgotVisible(false);
-            } else {
+              return;
+            }
+            setResetError('');
+            const res = await sendPasswordReset(resetEmail);
+            if (res.ok) {
               setResetSent(true);
+            } else {
+              setResetError(res.error || 'Gagal mengirim tautan reset.');
             }
           }}
         />

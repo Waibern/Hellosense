@@ -1,15 +1,13 @@
 import { useRouter } from 'expo-router';
 import {
-  AlertTriangle,
   Clock,
   LogOut,
   Mail,
   QrCode,
-  RefreshCw,
   ShieldCheck,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -18,22 +16,15 @@ import { useFloatingTabBarClearance } from '@/components/ui/FloatingPillTabBar';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
 import { useAttendance } from '@/context/AttendanceContext';
 
-const ALPHA_CUTOFF_OPTIONS = ['10:00', '11:00', '12:00', '13:00'];
-
 export default function ProfilScreen() {
   const router = useRouter();
   const bottomClearance = useFloatingTabBarClearance();
   const {
     user,
     policy,
-    todayRecord,
     summaryThisMonth,
-    updatePolicy,
-    simulateAlphaToday,
-    resetDemoData,
     logout,
   } = useAttendance();
-  const [feedback, setFeedback] = useState('');
 
   return (
     <ScrollView
@@ -70,7 +61,6 @@ export default function ProfilScreen() {
       </TopGradientHeader>
 
       <View className="px-5 pb-4 gap-4">
-        {/* Account Details */}
         <Card className="p-5">
           <Text className="text-[15px] font-bold text-slate-900 mb-3">
             Informasi Akun
@@ -83,13 +73,12 @@ export default function ProfilScreen() {
             <View className="flex-row items-center gap-3">
               <QrCode size={17} color="#2563EB" />
               <Text className="text-[14px] text-slate-700">
-                Gerbang Presensi: Main Gate QR A1 (Masuk Saja)
+                Gerbang Presensi: {policy.gateName} ({policy.qrMode})
               </Text>
             </View>
           </View>
         </Card>
 
-        {/* Shift & Alpha Policy */}
         <Card className="p-5">
           <View className="flex-row items-center gap-2 mb-3">
             <ShieldCheck size={18} color="#2563EB" />
@@ -123,33 +112,6 @@ export default function ProfilScreen() {
                 {policy.alphaCutoff} WIB
               </Text>
             </View>
-            <View className="flex-row flex-wrap gap-1.5 pt-1">
-              {ALPHA_CUTOFF_OPTIONS.map((opt) => {
-                const active = policy.alphaCutoff === opt;
-                return (
-                  <Pressable
-                    key={opt}
-                    onPress={() => {
-                      updatePolicy({ alphaCutoff: opt });
-                      setFeedback(`Batas Alpha diperbarui ke ${opt} WIB.`);
-                    }}
-                    className={`px-2.5 py-1 rounded-full border ${
-                      active
-                        ? 'bg-[#2563EB] border-[#2563EB]'
-                        : 'bg-white border-blue-200'
-                    }`}
-                  >
-                    <Text
-                      className={`text-[11.5px] font-semibold ${
-                        active ? 'text-white' : 'text-[#1D4ED8]'
-                      }`}
-                    >
-                      {opt} WIB
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
             <View className="flex-row items-center justify-between">
               <Text className="text-[13px] text-slate-700">Jam Pulang Sekolah</Text>
               <Text className="text-[13px] font-bold text-slate-900">
@@ -164,56 +126,12 @@ export default function ProfilScreen() {
           </Text>
         </Card>
 
-        {/* Demo & Testing Controls */}
-        <Card className="p-5">
-          <Text className="text-[15px] font-bold text-slate-900 mb-1">
-            Alat Uji Demo (Alpha & Reset)
-          </Text>
-          <Text className="text-[12.5px] text-slate-500 mb-4 leading-5">
-            Gunakan tombol di bawah untuk menguji skenario otomatis Alpha jika
-            siswa tidak melakukan scan QR hari ini, atau mengembalikan data awal.
-          </Text>
-
-          <View className="gap-2.5">
-            <Button
-              label={
-                todayRecord
-                  ? `Hari Ini Sudah Tercatat (${todayRecord.status.toUpperCase()})`
-                  : 'Simulasikan Alpha Hari Ini'
-              }
-              variant="secondary"
-              disabled={Boolean(todayRecord)}
-              leftIcon={<AlertTriangle size={16} color="#DC2626" />}
-              onPress={() => {
-                simulateAlphaToday();
-                setFeedback('Simulasi Alpha hari ini berhasil dicatat.');
-              }}
-            />
-
-            <Button
-              label="Muat Ulang Data Preview Lokal"
-              variant="outline"
-              leftIcon={<RefreshCw size={16} color="#334155" />}
-              onPress={async () => {
-                await resetDemoData();
-                setFeedback('Data preview lokal berhasil dimuat ulang.');
-              }}
-            />
-
-            {feedback ? (
-              <Text className="text-[12.5px] text-[#2563EB] font-medium mt-1">
-                {feedback}
-              </Text>
-            ) : null}
-          </View>
-        </Card>
-
         <Button
           label="Keluar dari HelloSense"
           variant="destructive"
           leftIcon={<LogOut size={17} color="#FFFFFF" />}
-          onPress={() => {
-            logout();
+          onPress={async () => {
+            await logout();
             router.replace('/(auth)/login');
           }}
         />

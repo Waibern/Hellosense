@@ -36,6 +36,7 @@ export default function IzinSakitScreen() {
   const [reason, setReason] = useState('');
   const [attachmentName, setAttachmentName] = useState<string | undefined>();
   const [attachmentUri, setAttachmentUri] = useState<string | undefined>();
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -51,31 +52,36 @@ export default function IzinSakitScreen() {
         setAttachmentName(asset.fileName || 'lampiran-bukti.jpg');
       }
     } catch {
-      setAttachmentName('lampiran-surat.pdf');
+      setError('Gagal membuka galeri lampiran. Periksa izin penyimpanan.');
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setError('');
     setSuccessMsg('');
-    const res = submitLeaveRequest({
-      type,
-      startDate: startDate.trim(),
-      endDate: endDate.trim(),
-      reason,
-      attachmentName,
-      attachmentUri,
-    });
-    if (!res.ok) {
-      setError(res.error || 'Gagal mengirim pengajuan.');
-      return;
+    setSubmitting(true);
+    try {
+      const res = await submitLeaveRequest({
+        type,
+        startDate: startDate.trim(),
+        endDate: endDate.trim(),
+        reason,
+        attachmentName,
+        attachmentUri,
+      });
+      if (!res.ok) {
+        setError(res.error || 'Gagal mengirim pengajuan.');
+        return;
+      }
+      setReason('');
+      setAttachmentName(undefined);
+      setAttachmentUri(undefined);
+      setSuccessMsg(
+        `Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'} terkirim! Menunggu persetujuan wali kelas/admin.`
+      );
+    } finally {
+      setSubmitting(false);
     }
-    setReason('');
-    setAttachmentName(undefined);
-    setAttachmentUri(undefined);
-    setSuccessMsg(
-      `Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'} terkirim! Menunggu persetujuan wali kelas/admin.`
-    );
   };
 
   return (
@@ -237,8 +243,13 @@ export default function IzinSakitScreen() {
           ) : null}
 
           <Button
-            label={`Kirim Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'}`}
+            label={
+              submitting
+                ? 'Mengirim...'
+                : `Kirim Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'}`
+            }
             size="lg"
+            disabled={submitting}
             onPress={handleSubmit}
           />
         </Card>

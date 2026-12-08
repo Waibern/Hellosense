@@ -56,8 +56,6 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen name="izin-sakit" />
-        <Stack.Screen name="artikel/index" />
-        <Stack.Screen name="artikel/[id]" />
         <Stack.Screen name="pemberitahuan" />
       </Stack>
     </>
