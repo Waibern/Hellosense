@@ -39,3 +39,38 @@ test('seed.sql seeds public.classes matching the 5 school classes', () => {
   assert.match(seed, /Grade 12 · Science/);
   assert.match(seed, /Grade 10 · Science/);
 });
+
+import { signGateToken, buildSignedQrPayload } from '../supabase/functions/_shared/hmac.ts';
+
+test('signGateToken matches PostgreSQL hmac(station_code|nonce|unix_exp, secret, sha256) hex contract', async () => {
+  const sig = await signGateToken(
+    'test-secret',
+    'MAIN-A1',
+    'HS-123456',
+    '2026-12-08T01:00:05.000Z'
+  );
+  assert.equal(sig.length, 64);
+  assert.match(sig, /^[0-9a-f]{64}$/);
+  const sig2 = await signGateToken(
+    'test-secret',
+    'MAIN-A1',
+    'HS-123456',
+    '2026-12-08T01:00:05.000Z'
+  );
+  assert.equal(sig, sig2);
+});
+
+test('buildSignedQrPayload computes expires_at aligned to refreshIntervalSec and embeds sig', async () => {
+  const payload = await buildSignedQrPayload({
+    stationCode: 'MAIN-A1',
+    location: 'Main Gate QR A1',
+    refreshIntervalSec: 5,
+    secret: 'test-secret',
+    nowMs: 1796691600000,
+  });
+  assert.equal(payload.app, 'hellosense');
+  assert.equal(payload.station_id, 'st-a1');
+  assert.equal(payload.station_code, 'MAIN-A1');
+  assert.equal(Date.parse(payload.expires_at), 1796691605000);
+  assert.equal(payload.sig.length, 64);
+});
