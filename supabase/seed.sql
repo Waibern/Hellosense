@@ -1,6 +1,17 @@
 -- ============================================================================
--- HelloSense Student QR Attendance — Seed Data (matches src/data/seedData.ts)
+-- HelloSense Student QR Attendance — Seed Data (matches initial school setup)
 -- ============================================================================
+
+-- 0. School Classes
+insert into public.classes (
+  name, short_label, homeroom_teacher, room
+) values
+  ('Grade 12 · Science', '12·Sci', 'Ms. Sarah Jenkins', 'Room 301'),
+  ('Grade 11 · Science', '11·Sci', 'Mr. David Kim',     'Room 204'),
+  ('Grade 11 · Arts',    '11·Art', 'Ms. Clara Hayes',   'Studio 102'),
+  ('Grade 10 · Science', '10·Sci', 'Mr. Omar Patel',    'Room 108'),
+  ('Grade 12 · Social',  '12·Soc', 'Ms. Hannah Brooks', 'Room 305')
+on conflict (name) do nothing;
 
 -- 1. Staff (Admin, Coordinator & Homeroom Teachers)
 insert into public.staff (
@@ -16,10 +27,10 @@ on conflict (email) do nothing;
 -- 2. Single School Gate Config (07:00 bell + 12:00 Alpha cutoff)
 insert into public.gate (
   id, station_code, name, zone, location, qr_mode, refresh_interval_sec,
-  direction_mode, status, latency_ms, bell_start_min, bell_grace_min, alpha_cutoff_min, timezone
+  direction_mode, status, latency_ms, bell_start_min, bell_grace_min, alpha_cutoff_min, bell_end_min, timezone
 ) values (
   1, 'MAIN-A1', 'Main Gate QR A1', 'Main Gate', 'North School Entrance',
-  'Dynamic 5s', 5, 'Entry Gate', 'Online', 32, 420, 0, 720, 'Asia/Jakarta'
+  'Dynamic 5s', 5, 'Entry Gate', 'Online', 32, 420, 0, 720, 900, 'Asia/Jakarta'
 )
 on conflict (id) do update set
   station_code = excluded.station_code,
@@ -32,9 +43,10 @@ on conflict (id) do update set
   bell_start_min = excluded.bell_start_min,
   bell_grace_min = excluded.bell_grace_min,
   alpha_cutoff_min = excluded.alpha_cutoff_min,
+  bell_end_min = excluded.bell_end_min,
   timezone = excluded.timezone;
 
--- 3. Students (10 Demo Students)
+-- 3. Students (10 Initial Students)
 insert into public.students (
   student_code, name, homeroom, class_group, email, guardian_name, guardian_phone,
   portrait_seed, account_status, allowed_zones
@@ -60,7 +72,7 @@ select
   current_date,
   v.presence,
   v.status,
-  case when v.check_in_time is not null then (current_date + v.check_in_time)::timestamptz else null end,
+  case when v.check_in_time is not null then ((current_date + v.check_in_time) at time zone 'Asia/Jakarta') else null end,
   'Main Gate QR A1',
   v.notes,
   v.recap_status
@@ -79,7 +91,7 @@ from (values
 join public.students s on s.student_code = v.code
 on conflict (student_id, attendance_date) do nothing;
 
--- 5. Scans (Today's Gate Feed including Denied Expired QR)
+-- 5. Scans (Today's Gate Feed — idempotent on empty table)
 insert into public.scans (
   student_id, scanned_student_code, student_name, station_code, station_name,
   zone, direction, scan_method, result, scanned_at
@@ -94,7 +106,7 @@ select
   v.direction,
   'Mobile App',
   v.result,
-  (current_date + v.scan_time)::timestamptz
+  ((current_date + v.scan_time) at time zone 'Asia/Jakarta')
 from (values
   ('STD2026109', 'Lucas Chen',            'Check-In', 'Granted',             time '06:51:00'),
   ('UNKNOWN',    'Expired QR Screenshot', 'Denied',   'Denied - Expired QR', time '07:14:00'),
@@ -104,9 +116,10 @@ from (values
   ('STD2026105', 'Marcus Bell',           'Check-In', 'Granted',             time '06:44:00'),
   ('STD2026107', 'Daniel Park',           'Check-In', 'Granted',             time '06:42:00')
 ) as v(code, student_name, direction, result, scan_time)
-left join public.students s on s.student_code = v.code;
+left join public.students s on s.student_code = v.code
+where not exists (select 1 from public.scans limit 1);
 
--- 6. Leaves
+-- 6. Leaves (idempotent on empty table)
 insert into public.leaves (
   student_id, leave_type, start_date, end_date, date_range_label, days, reason, approval_status
 )
@@ -120,8 +133,9 @@ select
   v.reason,
   v.approval_status
 from (values
-  ('STD2026102', 'Sick Leave',      current_date - 1, current_date,     'Dec 06 – Dec 07',     2.0, 'Fever & doctor rest note submitted by parent', 'Pending'),
+  ('STD2026102', 'Sick Leave',      current_date - 1, current_date,     'Dec 06 – Dec 08',     3.0, 'Fever & doctor rest note submitted by parent', 'Pending'),
   ('STD2026106', 'Sick Leave',      current_date - 4, current_date - 4, 'Dec 03',              1.0, 'Dental appointment & recovery',                'Approved'),
-  ('STD2026104', 'School Activity', current_date,     current_date,     'Dec 07 (Afternoon)',  0.5, 'Inter-school debate competition',              'Pending')
+  ('STD2026104', 'School Activity', current_date,     current_date,     'Dec 08 (Afternoon)',  0.5, 'Inter-school debate competition',              'Pending')
 ) as v(code, leave_type, start_date, end_date, date_range_label, days, reason, approval_status)
-join public.students s on s.student_code = v.code;
+join public.students s on s.student_code = v.code
+where not exists (select 1 from public.leaves limit 1);
