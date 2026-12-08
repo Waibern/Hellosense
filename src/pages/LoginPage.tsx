@@ -1,5 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from 'motion/react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,6 +14,7 @@ import {
   Mail,
 } from 'lucide-react';
 import dashboardPreview from '@/assets/dashboard-ipad-preview.png';
+import dashboardLoopVideo from '@/assets/dashboard-ipad-loop.mp4';
 import { useAttendance } from '@/context/AttendanceContext';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -21,6 +28,9 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
+
+const SLIDE_DURATION_SEC = 4.2;
+const SLIDE_TRANSITION_LEAD_SEC = 0.42;
 
 const HERO_HEADLINES: string[][] = [
   ['Empowering', 'smarter', 'school', 'attendance'],
@@ -64,13 +74,53 @@ export const LoginPage: React.FC = () => {
 
   const [termsOpen, setTermsOpen] = useState(false);
   const [headlineIndex, setHeadlineIndex] = useState(0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
+  // Subtle pointer-reactive 3D tilt for the floating iPad showcase
+  const rawTiltX = useMotionValue(0);
+  const rawTiltY = useMotionValue(0);
+  const tiltX = useSpring(rawTiltX, { stiffness: 170, damping: 24, mass: 0.8 });
+  const tiltY = useSpring(rawTiltY, { stiffness: 170, damping: 24, mass: 0.8 });
+
+  const handleShowcasePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (reducedMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    rawTiltX.set(-ny * 8);
+    rawTiltY.set(nx * 10);
+  };
+
+  const handleShowcasePointerLeave = () => {
+    rawTiltX.set(0);
+    rawTiltY.set(0);
+  };
+
+  // Keep headline index frame-locked to the looping tablet video's page transitions
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setHeadlineIndex((prev) => (prev + 1) % HERO_HEADLINES.length);
-    }, 4200);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (reducedMotion) {
+      const timer = window.setInterval(() => {
+        setHeadlineIndex((prev) => (prev + 1) % HERO_HEADLINES.length);
+      }, SLIDE_DURATION_SEC * 1000);
+      return () => window.clearInterval(timer);
+    }
+
+    const totalCycleSec = SLIDE_DURATION_SEC * HERO_HEADLINES.length;
+    let rafId = 0;
+
+    const syncHeadlineToVideo = () => {
+      const video = videoRef.current;
+      if (video && !video.paused && Number.isFinite(video.currentTime)) {
+        const shifted = (video.currentTime + SLIDE_TRANSITION_LEAD_SEC) % totalCycleSec;
+        const nextIndex = Math.floor(shifted / SLIDE_DURATION_SEC) % HERO_HEADLINES.length;
+        setHeadlineIndex((prev) => (prev === nextIndex ? prev : nextIndex));
+      }
+      rafId = window.requestAnimationFrame(syncHeadlineToVideo);
+    };
+
+    rafId = window.requestAnimationFrame(syncHeadlineToVideo);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [reducedMotion]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,9 +304,11 @@ export const LoginPage: React.FC = () => {
         </div>
       </section>
 
-      {/* RIGHT HALF: Full-Height Inset Royal-Blue Showcase Panel + Angled Obsidian iPad */}
+      {/* RIGHT HALF: Full-Height Inset Royal-Blue Showcase Panel + 3D Tilted Obsidian iPad */}
       <section className="hidden p-4 lg:col-span-6 lg:flex lg:h-full lg:p-5">
         <div
+          onPointerMove={handleShowcasePointerMove}
+          onPointerLeave={handleShowcasePointerLeave}
           className="relative flex flex-1 flex-col overflow-hidden rounded-[16px] p-10 text-white select-none xl:p-12"
           style={{
             background:
@@ -370,40 +422,126 @@ export const LoginPage: React.FC = () => {
             </h2>
           </div>
 
-          {/* Angled Obsidian iPad Pro Displaying Actual HelloSense Dashboard Screenshot */}
-          <motion.div
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, rotate: 35 }}
-            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, rotate: 35 }}
-            whileHover={reducedMotion ? undefined : { y: -4 }}
-            transition={springTransition}
-            className="pointer-events-auto absolute top-[11%] left-[76%] z-10 w-[max(134%,84vh)] origin-top-left"
+          {/* Real 3D Tilted Obsidian iPad Pro Displaying Actual HelloSense Dashboard Screenshot */}
+          <div
+            className="pointer-events-none absolute inset-0 z-10"
+            style={{
+              perspective: '1350px',
+              perspectiveOrigin: '38% 44%',
+            }}
           >
-            {/* Metallic Outer Frame Rim + Deep Realistic Ambient Shadow */}
-            <div className="rounded-[32px] bg-gradient-to-br from-[#4B5563] via-[#111827] to-[#070A12] p-[2px] shadow-[0_36px_76px_-10px_rgba(3,20,58,0.62),0_12px_28px_-6px_rgba(3,20,58,0.4)]">
-              {/* Glossy Obsidian iPad Bezel */}
-              <div className="relative rounded-[30px] bg-[#0B0E14] p-[13px]">
-                {/* Subtle iPad Camera Dot on Left Bezel */}
-                <span
+            <motion.div
+              initial={
+                reducedMotion
+                  ? { opacity: 0 }
+                  : {
+                      opacity: 0,
+                      y: 28,
+                      rotateX: 26,
+                      rotateY: -30,
+                      rotateZ: 26,
+                    }
+              }
+              animate={
+                reducedMotion
+                  ? { opacity: 1 }
+                  : {
+                      opacity: 1,
+                      y: 0,
+                      rotateX: 18,
+                      rotateY: -22,
+                      rotateZ: 21,
+                    }
+              }
+              transition={springTransition}
+              className="pointer-events-auto absolute top-[17%] left-[56%] w-[max(122%,76vh)] origin-top-left"
+              style={{ transformStyle: 'preserve-3d' }}
+            >
+              {/* Interactive pointer tilt wrapper */}
+              <motion.div
+                style={{
+                  rotateX: reducedMotion ? 0 : tiltX,
+                  rotateY: reducedMotion ? 0 : tiltY,
+                  transformStyle: 'preserve-3d',
+                }}
+                className="relative"
+              >
+                {/* Grounded 3D Cast Shadow floating behind the tablet */}
+                <div
                   aria-hidden="true"
-                  className="absolute top-1/2 left-[5px] size-[4px] -translate-y-1/2 rounded-full bg-[#1F2937] ring-1 ring-white/10"
+                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#02123A]/60 blur-[34px]"
+                  style={{
+                    transform: 'translate3d(-24px, 40px, -44px) scale(0.96)',
+                  }}
                 />
-                {/* Crisp Screen Surface with Real HelloSense Dashboard Photo */}
-                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[18px] bg-[#F3F5F8] ring-1 ring-white/12">
-                  <img
-                    src={dashboardPreview}
-                    alt="HelloSense live attendance dashboard preview"
-                    draggable={false}
-                    className="block size-full object-cover object-left-top select-none"
-                  />
-                  {/* Ultra-subtle glass sheen over screen */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.03] to-white/[0.09]"
-                  />
+
+                {/* 3D Extruded Brushed Aluminum Chassis Thickness Layers */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#64748B] via-[#1E293B] to-[#090D16] ring-1 ring-white/15"
+                  style={{ transform: 'translate3d(-7px, 7px, -11px)' }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#94A3B8] via-[#334155] to-[#0F172A] ring-1 ring-white/20"
+                  style={{ transform: 'translate3d(-4px, 4px, -6px)' }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#CBD5E1]/70 via-[#475569] to-[#111827]"
+                  style={{ transform: 'translate3d(-2px, 2px, -3px)' }}
+                />
+
+                {/* Metallic Outer Frame Rim + Chamfered Highlight */}
+                <div
+                  className="relative rounded-[32px] bg-gradient-to-br from-[#94A3B8] via-[#1E293B] to-[#070A12] p-[2px] shadow-[0_28px_64px_-12px_rgba(3,20,58,0.55)]"
+                  style={{ transform: 'translateZ(0px)' }}
+                >
+                  {/* Glossy Obsidian iPad Bezel */}
+                  <div className="relative rounded-[30px] bg-[#0B0E14] p-[13px] ring-1 ring-inset ring-white/12">
+                    {/* Subtle iPad Camera Dot on Left Bezel */}
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1/2 left-[5px] size-[4px] -translate-y-1/2 rounded-full bg-[#1F2937] ring-1 ring-white/15"
+                    />
+                    {/* Crisp Screen Surface with Looping HelloSense Multi-Page Dashboard Video */}
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[18px] bg-[#F3F5F8] ring-1 ring-white/14">
+                      {reducedMotion ? (
+                        <img
+                          src={dashboardPreview}
+                          alt="HelloSense live attendance dashboard preview"
+                          draggable={false}
+                          className="block size-full object-cover object-left-top select-none"
+                        />
+                      ) : (
+                        <video
+                          ref={videoRef}
+                          src={dashboardLoopVideo}
+                          poster={dashboardPreview}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          preload="auto"
+                          aria-label="HelloSense dashboard switching between Dashboard, Students, and Attendance pages"
+                          className="block size-full object-cover object-left-top select-none"
+                        />
+                      )}
+                      {/* Realistic Diagonal Glass Reflection Sheen */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(122deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.06) 28%, rgba(255,255,255,0) 54%, rgba(15,23,42,0.08) 100%)',
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </motion.div>
+              </motion.div>
+            </motion.div>
+          </div>
         </div>
       </section>
 
