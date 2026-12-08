@@ -24,21 +24,32 @@ export const QrKioskModal: React.FC = () => {
   const [mintError, setMintError] = useState<string | null>(null);
 
   const refreshSignedQr = useCallback(async () => {
-    if (!kioskOpen || !isOnline) return;
+    if (!kioskOpen || !isOnline) {
+      setQrPayload('');
+      return;
+    }
     try {
       const signed = await mintGateQrPayload();
       setNonce(signed.token);
       setQrPayload(JSON.stringify(signed));
       setMintError(null);
     } catch (err) {
+      setQrPayload('');
       setMintError(err instanceof Error ? err.message : 'Unable to sign gate QR');
     }
   }, [kioskOpen, isOnline]);
 
   useEffect(() => {
     if (!kioskOpen) return;
+    let cancelled = false;
     setSecondsLeft(intervalTotal);
-    refreshSignedQr();
+    (async () => {
+      if (cancelled) return;
+      await refreshSignedQr();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [kioskOpen, intervalTotal, activeStation?.qrMode, isOnline, refreshSignedQr]);
 
   useEffect(() => {
@@ -48,21 +59,22 @@ export const QrKioskModal: React.FC = () => {
         new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
       );
       if (isDynamic && isOnline) {
-        setSecondsLeft((prev) => {
-          if (prev <= 1) {
-            refreshSignedQr();
-            return intervalTotal;
-          }
-          return prev - 1;
-        });
+        setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [kioskOpen, isDynamic, isOnline, intervalTotal, refreshSignedQr]);
+  }, [kioskOpen, isDynamic, isOnline]);
+
+  useEffect(() => {
+    if (kioskOpen && isDynamic && isOnline && secondsLeft === 0) {
+      setSecondsLeft(intervalTotal);
+      void refreshSignedQr();
+    }
+  }, [kioskOpen, isDynamic, isOnline, secondsLeft, intervalTotal, refreshSignedQr]);
 
   const handleManualRotate = () => {
-    refreshSignedQr();
     setSecondsLeft(intervalTotal);
+    void refreshSignedQr();
   };
 
   const recentEvents = events.slice(0, 6);

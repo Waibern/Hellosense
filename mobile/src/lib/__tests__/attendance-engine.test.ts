@@ -73,6 +73,18 @@ test('parseQrPayload accepts structured HelloSense QR, dynamic HireSense Gate JS
     { requireDynamic: true }
   );
   assert.equal(staticRejectedWhenDynamic.valid, false);
+
+  const unsignedJsonWhenDynamic = parseQrPayload(
+    JSON.stringify({
+      app: 'hellosense',
+      station_id: 'st-a1',
+      token: 'HS-UNSIGNED',
+      expires_at: '2026-12-07T06:50:10.000Z',
+    }),
+    now,
+    { requireDynamic: true }
+  );
+  assert.equal(unsignedJsonWhenDynamic.valid, false);
 });
 
 test('determineCheckInStatus distinguishes Hadir vs Terlambat against 07:00 bell', () => {

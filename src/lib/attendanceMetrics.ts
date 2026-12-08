@@ -1,11 +1,11 @@
-import {
+import type {
   AttendanceStatus,
   BellSchedule,
   LeaveRequest,
   QrScanEvent,
   QrStation,
   Student,
-} from '@/types/attendance';
+} from '../types/attendance.ts';
 
 export function deriveClassShortLabel(name: string): string {
   const cleaned = name.trim();
@@ -231,18 +231,96 @@ export interface RecapCycleSummary {
   approvedCount: number;
 }
 
+export interface RecapDateWindow {
+  fromKey: string;
+  toKey: string;
+}
+
+export interface RecapAttendanceRowInput {
+  student_id?: string;
+  attendance_date: string;
+  presence: string;
+  status: string;
+}
+
+function doesLeaveOverlapWindow(lv: LeaveRequest, win?: RecapDateWindow): boolean {
+  if (!win) return true;
+  if (!lv.startDate || !lv.endDate) return true;
+  return lv.startDate <= win.toKey && lv.endDate >= win.fromKey;
+}
+
 export function computeRecapSummary(
   students: Student[],
   leaveRequests: LeaveRequest[],
   scheduledDays = 10,
-  pickerMode: 'single' | 'range' = 'range'
+  pickerMode: 'single' | 'range' = 'range',
+  rangeRows?: RecapAttendanceRowInput[],
+  dateWindow?: RecapDateWindow
 ): RecapCycleSummary {
-  const multiplier = Number((scheduledDays / 10).toFixed(2));
+  const scopedLeaves = leaveRequests.filter((lv) => doesLeaveOverlapWindow(lv, dateWindow));
 
   const rows: StudentRecapRow[] = students.map((st) => {
-    const stLeaves = leaveRequests.filter(
+    const stLeaves = scopedLeaves.filter(
       (lv) => lv.studentId === st.id && lv.approvalStatus !== 'Declined'
     );
+
+    if (rangeRows !== undefined) {
+      const stRows = rangeRows.filter((r) => r.student_id === st.id);
+      const presentDays = Math.min(
+        scheduledDays,
+        stRows.filter((r) => r.presence === 'Check-In').length
+      );
+      const sickDaysFromRows = stRows.filter((r) => r.status === 'Sick Leave').length;
+      const excusedDaysFromRows = stRows.filter((r) => r.status === 'Excused').length;
+
+      const sickDays = Math.min(
+        scheduledDays,
+        Math.max(
+          sickDaysFromRows,
+          stLeaves
+            .filter((lv) => lv.leaveType === 'Sick Leave' && lv.approvalStatus === 'Approved')
+            .reduce((sum, lv) => sum + Math.min(lv.days, scheduledDays), 0)
+        )
+      );
+      const excusedDays = Math.min(
+        Math.max(0, scheduledDays - sickDays),
+        Math.max(
+          excusedDaysFromRows,
+          stLeaves
+            .filter((lv) => lv.leaveType !== 'Sick Leave' && lv.approvalStatus === 'Approved')
+            .reduce((sum, lv) => sum + Math.min(lv.days, scheduledDays), 0)
+        )
+      );
+      const alphaDays = Math.max(
+        stRows.filter((r) => r.status === 'Alpha').length,
+        Math.max(0, Number((scheduledDays - presentDays - excusedDays - sickDays).toFixed(1)))
+      );
+      const lateCount = stRows.filter((r) => r.status === 'Late Check-in').length;
+      const attendanceRate = Math.min(100, Math.round((presentDays / scheduledDays) * 100));
+      const excusedRate = Math.min(100, Math.round((excusedDays / scheduledDays) * 100));
+      const sickRate = Math.min(100, Math.round((sickDays / scheduledDays) * 100));
+      const alphaRate = Math.min(100, Math.round((alphaDays / scheduledDays) * 100));
+      const punctuality =
+        presentDays > 0
+          ? Math.max(0, Math.round(((presentDays - lateCount) / presentDays) * 100))
+          : 100;
+
+      return {
+        st: { ...st, presentDays, lateCountMonth: lateCount },
+        stLeaves,
+        presentDays,
+        excusedDays,
+        sickDays,
+        alphaDays,
+        attendanceRate,
+        excusedRate,
+        sickRate,
+        alphaRate,
+        punctuality,
+      };
+    }
+
+    const multiplier = Number((scheduledDays / 10).toFixed(2));
     const sickDays = Math.min(
       scheduledDays,
       stLeaves
@@ -310,7 +388,7 @@ export function computeRecapSummary(
   const totalExcused = rows.reduce((s, r) => s + r.excusedDays, 0);
   const totalSick = rows.reduce((s, r) => s + r.sickDays, 0);
   const totalAlpha = rows.reduce((s, r) => s + r.alphaDays, 0);
-  const activeLeaves = leaveRequests.filter((lv) => lv.approvalStatus !== 'Declined');
+  const activeLeaves = scopedLeaves.filter((lv) => lv.approvalStatus !== 'Declined');
 
   return {
     rows,

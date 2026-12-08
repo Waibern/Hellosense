@@ -87,16 +87,22 @@ export const AttendanceRecapPage: React.FC = () => {
   const [breakdownTab, setBreakdownTab] = useState<BreakdownTab>('attendance');
   const [rangeRows, setRangeRows] = useState<AttendanceHistoryDbRow[] | null>(null);
 
-  useEffect(() => {
-    const fromDate =
-      pickerMode === 'single' ? singleDate ?? new Date() : dateRange?.from ?? new Date();
-    const toDate =
+  const fromKey = useMemo(() => {
+    const d = pickerMode === 'single' ? singleDate ?? new Date() : dateRange?.from ?? new Date();
+    return format(d, 'yyyy-MM-dd');
+  }, [pickerMode, singleDate, dateRange]);
+
+  const toKey = useMemo(() => {
+    const d =
       pickerMode === 'single'
         ? singleDate ?? new Date()
         : dateRange?.to ?? dateRange?.from ?? new Date();
+    return format(d, 'yyyy-MM-dd');
+  }, [pickerMode, singleDate, dateRange]);
 
+  useEffect(() => {
     let cancelled = false;
-    fetchAttendanceRange(format(fromDate, 'yyyy-MM-dd'), format(toDate, 'yyyy-MM-dd'))
+    fetchAttendanceRange(fromKey, toKey)
       .then((rows) => {
         if (!cancelled) setRangeRows(rows);
       })
@@ -106,7 +112,7 @@ export const AttendanceRecapPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [pickerMode, singleDate, dateRange]);
+  }, [fromKey, toKey]);
 
   useEffect(() => {
     if (classFilter !== 'All' && !classes.some((c) => c.name === classFilter)) {
@@ -131,20 +137,13 @@ export const AttendanceRecapPage: React.FC = () => {
     return `${format(dateRange.from, 'dd MMM')} – ${format(dateRange.to, 'dd MMM yyyy')}`;
   }, [pickerMode, singleDate, dateRange]);
 
-  const scopedStudents = useMemo(() => {
-    const base =
+  const scopedStudents = useMemo(
+    () =>
       classFilter === 'All'
         ? students
-        : students.filter((s) => s.classGroup === classFilter);
-    if (!rangeRows) return base;
-    return base.map((st) => {
-      const stRows = rangeRows.filter((r) => r.student_id === st.id);
-      if (stRows.length === 0) return st;
-      const presentDays = stRows.filter((r) => r.presence === 'Check-In').length;
-      const lateCountMonth = stRows.filter((r) => r.status === 'Late Check-in').length;
-      return { ...st, presentDays, lateCountMonth };
-    });
-  }, [students, classFilter, rangeRows]);
+        : students.filter((s) => s.classGroup === classFilter),
+    [students, classFilter]
+  );
 
   const scopedLeaves = useMemo(
     () =>
@@ -155,8 +154,16 @@ export const AttendanceRecapPage: React.FC = () => {
   );
 
   const recapData = useMemo(
-    () => computeRecapSummary(scopedStudents, scopedLeaves, scheduledDays, pickerMode),
-    [scopedStudents, scopedLeaves, scheduledDays, pickerMode]
+    () =>
+      computeRecapSummary(
+        scopedStudents,
+        scopedLeaves,
+        scheduledDays,
+        pickerMode,
+        rangeRows ?? undefined,
+        { fromKey, toKey }
+      ),
+    [scopedStudents, scopedLeaves, scheduledDays, pickerMode, rangeRows, fromKey, toKey]
   );
   const studentStats = recapData.rows;
   const summary = recapData;
@@ -188,10 +195,12 @@ export const AttendanceRecapPage: React.FC = () => {
     [studentStats]
   );
 
-  const handleApproveLeaveRow = (row: (typeof studentStats)[number]) => {
+  const handleApproveLeaveRow = async (row: (typeof studentStats)[number]) => {
     const pending = row.stLeaves.filter((lv) => lv.approvalStatus === 'Pending');
-    pending.forEach((lv) => updateLeaveStatus(lv.id, 'Approved'));
-    approveRecap(row.st.id);
+    await Promise.all([
+      ...pending.map((lv) => updateLeaveStatus(lv.id, 'Approved')),
+      approveRecap(row.st.id),
+    ]);
   };
 
   const selectedDetail = useMemo(

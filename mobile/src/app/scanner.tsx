@@ -10,7 +10,7 @@ import {
   QrCode,
   X,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -34,12 +34,14 @@ export default function ScannerScreen() {
 
   const [torchOn, setTorchOn] = useState(false);
   const [scanLocked, setScanLocked] = useState(false);
+  const scanLockRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [scanError, setScanError] = useState('');
   const [resultModal, setResultModal] = useState<ScanQrResult | null>(null);
 
   const handleQrValue = async (rawData: string) => {
-    if (scanLocked || submitting) return;
+    if (scanLockRef.current || scanLocked || submitting) return;
+    scanLockRef.current = true;
     setScanLocked(true);
     setSubmitting(true);
     setScanError('');
@@ -60,8 +62,17 @@ export default function ScannerScreen() {
           ).catch(() => {});
         }
         setScanError(res.error || 'QR Code tidak valid.');
-        setTimeout(() => setScanLocked(false), 1500);
+        setTimeout(() => {
+          scanLockRef.current = false;
+          setScanLocked(false);
+        }, 1500);
       }
+    } catch {
+      setScanError('Gagal memproses scan QR.');
+      setTimeout(() => {
+        scanLockRef.current = false;
+        setScanLocked(false);
+      }, 1500);
     } finally {
       setSubmitting(false);
     }
@@ -167,6 +178,7 @@ export default function ScannerScreen() {
           visible={Boolean(resultModal?.success && resultModal.record)}
           onClose={() => {
             setResultModal(null);
+            scanLockRef.current = false;
             setScanLocked(false);
             router.back();
           }}
@@ -225,6 +237,7 @@ export default function ScannerScreen() {
                 className="w-full"
                 onPress={() => {
                   setResultModal(null);
+                  scanLockRef.current = false;
                   setScanLocked(false);
                   router.back();
                 }}

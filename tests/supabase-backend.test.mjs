@@ -74,3 +74,32 @@ test('buildSignedQrPayload computes expires_at aligned to refreshIntervalSec and
   assert.equal(Date.parse(payload.expires_at), 1796691605000);
   assert.equal(payload.sig.length, 64);
 });
+
+import { canPerformAdminAction } from '../supabase/functions/_shared/authz.ts';
+
+test('canPerformAdminAction blocks Gate Officer and Homeroom Teacher from all user mutations', () => {
+  assert.equal(canPerformAdminAction('Gate Officer', 'create_student'), false);
+  assert.equal(canPerformAdminAction('Homeroom Teacher', 'delete_student'), false);
+  assert.equal(canPerformAdminAction('Coordinator', 'create_student'), true);
+  assert.equal(canPerformAdminAction('Admin', 'delete_student'), true);
+});
+
+test('canPerformAdminAction prevents Coordinator from creating or deleting Admin staff', () => {
+  assert.equal(canPerformAdminAction('Coordinator', 'create_staff', 'Coordinator'), true);
+  assert.equal(canPerformAdminAction('Coordinator', 'create_staff', 'Admin'), false);
+  assert.equal(canPerformAdminAction('Coordinator', 'delete_staff', 'Admin'), false);
+  assert.equal(canPerformAdminAction('Admin', 'create_staff', 'Admin'), true);
+  assert.equal(canPerformAdminAction('Admin', 'delete_staff', 'Admin'), true);
+});
+
+test('004_security_and_status_fixes.sql locks is_staff to active staff rows, blocks non-Active students, and protects gate.signing_secret', () => {
+  const sql = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/004_security_and_status_fixes.sql'),
+    'utf8'
+  );
+  assert.match(sql, /revoke select on public\.gate from authenticated, anon/i);
+  assert.match(sql, /grant select\s*\([^)]*station_code/i);
+  assert.doesNotMatch(sql, /grant select\s*\([^)]*signing_secret/i);
+  assert.match(sql, /account_status <> 'Active'/i);
+  assert.match(sql, /create or replace function public\.is_staff\(\)/i);
+});

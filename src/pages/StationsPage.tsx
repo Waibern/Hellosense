@@ -150,39 +150,51 @@ export const StationsPage: React.FC = () => {
   }, []);
 
   const refreshSignedQr = useCallback(async () => {
-    if (!isOnline) return;
+    if (!isOnline) {
+      setGateQrPayload('');
+      return;
+    }
     try {
       const signed = await mintGateQrPayload();
       setNonce(signed.token);
       setGateQrPayload(JSON.stringify(signed));
       setMintError(null);
     } catch (err) {
+      setGateQrPayload('');
       setMintError(err instanceof Error ? err.message : 'Unable to sign gate QR');
     }
   }, [isOnline]);
 
   useEffect(() => {
+    let cancelled = false;
     setSecondsLeft(intervalTotal);
-    refreshSignedQr();
+    (async () => {
+      if (cancelled) return;
+      await refreshSignedQr();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [intervalTotal, gate?.qrMode, isOnline, refreshSignedQr]);
 
   useEffect(() => {
     if (!isOnline || !isDynamic) return;
     const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          refreshSignedQr();
-          return intervalTotal;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [isOnline, isDynamic, intervalTotal, refreshSignedQr]);
+  }, [isOnline, isDynamic]);
+
+  useEffect(() => {
+    if (isOnline && isDynamic && secondsLeft === 0) {
+      setSecondsLeft(intervalTotal);
+      void refreshSignedQr();
+    }
+  }, [secondsLeft, isOnline, isDynamic, intervalTotal, refreshSignedQr]);
 
   const rotateNow = () => {
-    refreshSignedQr();
     setSecondsLeft(intervalTotal);
+    void refreshSignedQr();
   };
 
   const maxChartScans = Math.max(...throughputSeries.map((d) => d.scans), 1);

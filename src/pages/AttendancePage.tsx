@@ -17,7 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
-import { fetchAttendanceForDate } from '@/services/attendanceService';
+import { fetchAttendanceForDate, fetchAttendanceRange } from '@/services/attendanceService';
+import { formatSchoolClock } from '@/lib/supabaseMappers';
 import { AvgCheckInChart } from '@/components/charts/AvgCheckInChart';
 import { OnTimeSparkline } from '@/components/charts/OnTimeSparkline';
 import { AttendanceInsightCard } from '@/components/charts/AttendanceInsightCard';
@@ -184,24 +185,68 @@ export const AttendancePage: React.FC = () => {
       setHistoricalStudents(null);
       return;
     }
-    const target =
-      pickerMode === 'single'
-        ? selectedDate ?? todayDate
-        : dateRange?.to ?? dateRange?.from ?? todayDate;
-
-    if (isAfter(startOfDay(target), todayDate)) {
-      setHistoricalStudents([]);
-      return;
-    }
 
     let cancelled = false;
-    fetchAttendanceForDate(format(target, 'yyyy-MM-dd'), students)
-      .then((rows) => {
-        if (!cancelled) setHistoricalStudents(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setHistoricalStudents([]);
-      });
+
+    if (pickerMode === 'single') {
+      const target = selectedDate ?? todayDate;
+      if (isAfter(startOfDay(target), todayDate)) {
+        setHistoricalStudents([]);
+        return;
+      }
+      fetchAttendanceForDate(format(target, 'yyyy-MM-dd'), students)
+        .then((rows) => {
+          if (!cancelled) setHistoricalStudents(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setHistoricalStudents([]);
+        });
+    } else {
+      const start = startOfDay(dateRange?.from ?? todayDate);
+      const end = startOfDay(dateRange?.to ?? dateRange?.from ?? todayDate);
+      if (isAfter(start, todayDate)) {
+        setHistoricalStudents([]);
+        return;
+      }
+      const effectiveEnd = isAfter(end, todayDate) ? todayDate : end;
+      const fromKey = format(start, 'yyyy-MM-dd');
+      const toKey = format(effectiveEnd, 'yyyy-MM-dd');
+
+      fetchAttendanceRange(fromKey, toKey)
+        .then((rows) => {
+          if (cancelled) return;
+          const mapped = students.map((st) => {
+            const stRows = rows.filter((r) => r.student_id === st.id);
+            if (stRows.length === 0) {
+              return {
+                ...st,
+                presence: 'Absent' as const,
+                checkInTime: '—',
+                status: 'Awaiting QR' as const,
+                notes: `No attendance records (${fromKey} – ${toKey})`,
+                lastScanTime: '—',
+              };
+            }
+            const latest = stRows[0];
+            const checkIns = stRows.filter((r) => r.presence === 'Check-In').length;
+            const lateCount = stRows.filter((r) => r.status === 'Late Check-in').length;
+            const clock = formatSchoolClock(latest.check_in_at);
+            return {
+              ...st,
+              presence: checkIns > 0 ? ('Check-In' as const) : ('Absent' as const),
+              checkInTime: clock,
+              status: (latest.status as AttendanceStatus) ?? 'Awaiting QR',
+              notes: `${checkIns} check-in(s), ${lateCount} late (${fromKey} – ${toKey})`,
+              lastScanTime: clock,
+            };
+          });
+          setHistoricalStudents(mapped);
+        })
+        .catch(() => {
+          if (!cancelled) setHistoricalStudents([]);
+        });
+    }
+
     return () => {
       cancelled = true;
     };

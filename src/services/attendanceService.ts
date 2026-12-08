@@ -90,6 +90,44 @@ function getSchoolTodayKey(): string {
   }).format(new Date());
 }
 
+const GATE_SAFE_COLUMNS =
+  'station_code, name, zone, location, qr_mode, refresh_interval_sec, direction_mode, status, latency_ms, bell_start_min, bell_grace_min, alpha_cutoff_min, bell_end_min, timezone';
+
+async function fetchPaginatedAttendance(
+  fromKey: string,
+  toKey?: string
+): Promise<AttendanceHistoryDbRow[]> {
+  const client = requireSupabase();
+  const pageSize = 1000;
+  const maxPages = 10;
+  const all: AttendanceHistoryDbRow[] = [];
+
+  for (let page = 0; page < maxPages; page += 1) {
+    const start = page * pageSize;
+    const end = start + pageSize - 1;
+    let query = client
+      .from('attendance')
+      .select(
+        'student_id, attendance_date, presence, status, check_in_at, last_station, notes, recap_status, parent_notified_at'
+      )
+      .gte('attendance_date', fromKey)
+      .order('attendance_date', { ascending: false })
+      .range(start, end);
+
+    if (toKey) {
+      query = query.lte('attendance_date', toKey);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    const rows = (data ?? []) as AttendanceHistoryDbRow[];
+    all.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+
+  return all;
+}
+
 export async function fetchDashboardBootstrap(): Promise<DashboardBootstrapData> {
   const client = requireSupabase();
   const sixMonthsAgo = new Date();
@@ -103,11 +141,11 @@ export async function fetchDashboardBootstrap(): Promise<DashboardBootstrapData>
     scansRes,
     leavesRes,
     staffRes,
-    historyRes,
+    historyRows,
   ] = await Promise.all([
     client.from('today_attendance').select('*').order('student_code', { ascending: true }),
     client.from('classes').select('*').order('name', { ascending: true }),
-    client.from('gate').select('*').eq('id', 1).single(),
+    client.from('gate').select(GATE_SAFE_COLUMNS).eq('id', 1).single(),
     client
       .from('scans')
       .select('*')
@@ -124,11 +162,7 @@ export async function fetchDashboardBootstrap(): Promise<DashboardBootstrapData>
       .select('id, auth_user_id, name, email, role, portrait_seed, is_active')
       .eq('is_active', true)
       .order('created_at', { ascending: true }),
-    client
-      .from('attendance')
-      .select('student_id, attendance_date, presence, status, check_in_at, last_station, notes, recap_status, parent_notified_at')
-      .gte('attendance_date', fromDateKey)
-      .order('attendance_date', { ascending: false }),
+    fetchPaginatedAttendance(fromDateKey),
   ]);
 
   if (todayRes.error) throw todayRes.error;
@@ -137,7 +171,6 @@ export async function fetchDashboardBootstrap(): Promise<DashboardBootstrapData>
   if (scansRes.error) throw scansRes.error;
   if (leavesRes.error) throw leavesRes.error;
   if (staffRes.error) throw staffRes.error;
-  if (historyRes.error) throw historyRes.error;
 
   const events = ((scansRes.data ?? []) as ScanDbRow[]).map(mapScanRow);
   const todayScans = events.filter((e) => e.dateLabel === 'Today');
@@ -155,7 +188,7 @@ export async function fetchDashboardBootstrap(): Promise<DashboardBootstrapData>
     events,
     leaveRequests: ((leavesRes.data ?? []) as unknown as LeaveJoinedDbRow[]).map(mapLeaveRow),
     staff: ((staffRes.data ?? []) as StaffDbRow[]).map(mapStaffRow),
-    historyRows: (historyRes.data ?? []) as AttendanceHistoryDbRow[],
+    historyRows,
   };
 }
 
@@ -212,14 +245,7 @@ export async function fetchAttendanceRange(
   fromKey: string,
   toKey: string
 ): Promise<AttendanceHistoryDbRow[]> {
-  const client = requireSupabase();
-  const { data, error } = await client
-    .from('attendance')
-    .select('student_id, attendance_date, presence, status, check_in_at, recap_status')
-    .gte('attendance_date', fromKey)
-    .lte('attendance_date', toKey);
-  if (error) throw error;
-  return (data ?? []) as AttendanceHistoryDbRow[];
+  return fetchPaginatedAttendance(fromKey, toKey);
 }
 
 export async function markStudentAttendanceRpc(

@@ -139,9 +139,18 @@ export function AttendanceProvider({
       try {
         const session = await restoreStudentSession();
         if (session && mounted) {
-          setAuthUserId(session.authUserId);
-          setUser(session.profile);
-          await loadPortalData(session.authUserId, session.profile.id);
+          const portal = await fetchStudentPortalData(session.authUserId, session.profile.id);
+          if (!mounted) return;
+          setAuthUserId(portal.authUserId);
+          setUser(portal.profile);
+          setPolicy(portal.policy);
+          setRecords(portal.records);
+          setLeaves(portal.leaves);
+        }
+      } catch {
+        if (mounted) {
+          setAuthUserId(null);
+          setUser(EMPTY_USER);
         }
       } finally {
         if (mounted) setHydrated(true);
@@ -223,22 +232,26 @@ export function AttendanceProvider({
       if (!res.ok || !res.profile || !res.authUserId) {
         return { ok: false, error: res.error || 'Gagal login.' };
       }
-      setAuthUserId(res.authUserId);
-      setUser(res.profile);
       try {
-        await loadPortalData(res.authUserId, res.profile.id);
+        const portal = await fetchStudentPortalData(res.authUserId, res.profile.id);
+        setAuthUserId(portal.authUserId);
+        setUser(portal.profile);
+        setPolicy(portal.policy);
+        setRecords(portal.records);
+        setLeaves(portal.leaves);
       } catch (err) {
+        await signOutStudent();
         return {
           ok: false,
           error:
             err instanceof Error
               ? err.message
-              : 'Berhasil login, tetapi gagal memuat data presensi.',
+              : 'Gagal memuat data presensi siswa.',
         };
       }
       return { ok: true };
     },
-    [loadPortalData]
+    []
   );
 
   const logout = useCallback(async () => {

@@ -151,6 +151,14 @@ export function parseQrPayload(
             error: 'QR Code tidak memiliki masa berlaku dinamis.',
           };
         }
+        if (options.requireDynamic && (!obj.sig || !obj.sig.trim())) {
+          return {
+            valid: false,
+            location: '',
+            code: '',
+            error: 'QR Code dinamis tidak memiliki tanda tangan keamanan.',
+          };
+        }
         if (obj.expires_at) {
           const expiresMs = Date.parse(obj.expires_at);
           if (Number.isNaN(expiresMs) || expiresMs < now.getTime()) {
