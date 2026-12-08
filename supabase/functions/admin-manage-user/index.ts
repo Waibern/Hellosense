@@ -81,6 +81,10 @@ Deno.serve(async (req: Request) => {
     return maxCode + 1;
   }
 
+  function normalizeGender(raw: unknown): 'Male' | 'Female' {
+    return String(raw ?? '').trim().toLowerCase() === 'male' ? 'Male' : 'Female';
+  }
+
   async function createOneStudent(
     input: {
       name: string;
@@ -91,6 +95,7 @@ Deno.serve(async (req: Request) => {
       guardianPhone?: string;
       allowedZones?: string[];
       password?: string;
+      gender?: 'Male' | 'Female';
     },
     codeNumber: number
   ) {
@@ -136,6 +141,7 @@ Deno.serve(async (req: Request) => {
         guardian_name: input.guardianName?.trim() || null,
         guardian_phone: input.guardianPhone?.trim() || null,
         portrait_seed: portraitSeed,
+        gender: normalizeGender(input.gender),
         account_status: 'Active',
         allowed_zones: input.allowedZones?.length ? input.allowedZones : ['Main Gate'],
       })
@@ -297,9 +303,10 @@ Deno.serve(async (req: Request) => {
           email,
           role,
           portrait_seed: portraitSeed,
+          gender: normalizeGender(body.gender),
           is_active: true,
         })
-        .select('id, name, email, role, portrait_seed')
+        .select('id, name, email, role, portrait_seed, gender')
         .single();
 
       if (insErr || !inserted) {
@@ -313,6 +320,7 @@ Deno.serve(async (req: Request) => {
         email: inserted.email,
         role: inserted.role,
         portraitSeed: inserted.portrait_seed,
+        gender: inserted.gender,
       });
     }
 

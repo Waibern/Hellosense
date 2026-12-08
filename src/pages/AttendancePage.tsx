@@ -651,7 +651,7 @@ export const AttendancePage: React.FC = () => {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <PortraitAvatar seed={st.portraitSeed} name={st.name} size="md" />
+                        <PortraitAvatar seed={st.portraitSeed} gender={st.gender} name={st.name} size="md" />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-[14px] font-semibold text-[#0F172A]">
@@ -755,6 +755,7 @@ export const AttendancePage: React.FC = () => {
                           <div className="flex items-center gap-3">
                             <PortraitAvatar
                               seed={st.portraitSeed}
+                              gender={st.gender}
                               name={st.name}
                               size="md"
                             />
@@ -982,7 +983,7 @@ export const AttendancePage: React.FC = () => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <PortraitAvatar seed={lv.portraitSeed} name={lv.studentName} size="md" />
+                      <PortraitAvatar seed={lv.portraitSeed} gender={lv.gender} name={lv.studentName} size="md" />
                       <div>
                         <p className="text-[14px] font-semibold text-[#0F172A]">{lv.studentName}</p>
                         <p className="text-[12px] text-[#64748B] tabular-nums">
@@ -1049,6 +1050,7 @@ export const AttendancePage: React.FC = () => {
                         <div className="flex items-center gap-3">
                           <PortraitAvatar
                             seed={lv.portraitSeed}
+                            gender={lv.gender}
                             name={lv.studentName}
                             size="md"
                           />

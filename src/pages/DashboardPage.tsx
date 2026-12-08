@@ -956,6 +956,7 @@ export const DashboardPage: React.FC = () => {
                         {matchedStudent ? (
                           <PortraitAvatar
                             seed={matchedStudent.portraitSeed}
+                            gender={matchedStudent.gender}
                             name={matchedStudent.name}
                             size="sm"
                           />

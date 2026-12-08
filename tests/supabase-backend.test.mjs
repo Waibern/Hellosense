@@ -103,3 +103,14 @@ test('004_security_and_status_fixes.sql locks is_staff to active staff rows, blo
   assert.match(sql, /account_status <> 'Active'/i);
   assert.match(sql, /create or replace function public\.is_staff\(\)/i);
 });
+
+test('005_gender_avatars.sql adds gender column to staff, students, and today_attendance view', () => {
+  const sql = fs.readFileSync(
+    path.join(ROOT, 'supabase/migrations/005_gender_avatars.sql'),
+    'utf8'
+  );
+  assert.match(sql, /alter table public\.staff[\s\S]*add column if not exists gender/i);
+  assert.match(sql, /alter table public\.students[\s\S]*add column if not exists gender/i);
+  assert.match(sql, /create or replace view public\.today_attendance/i);
+  assert.match(sql, /s\.gender/i);
+});

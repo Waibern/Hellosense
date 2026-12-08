@@ -1,4 +1,4 @@
-import type { StaffMember, StaffRole } from '../types/attendance.ts';
+import type { StaffMember, StaffRole, UserGender } from '../types/attendance.ts';
 import { requireSupabase } from '../lib/supabase.ts';
 
 async function invokeAdmin<T>(body: Record<string, unknown>): Promise<T> {
@@ -37,6 +37,7 @@ export interface CreateStudentPayload {
   guardianName?: string;
   guardianPhone?: string;
   password?: string;
+  gender?: UserGender;
 }
 
 export async function createStudentAccount(
@@ -88,6 +89,7 @@ export async function createStaffAccount(input: {
   email: string;
   role: StaffRole;
   password: string;
+  gender?: UserGender;
 }): Promise<StaffMember> {
   return invokeAdmin<StaffMember>({
     action: 'create_staff',

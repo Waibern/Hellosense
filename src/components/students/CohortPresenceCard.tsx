@@ -61,6 +61,7 @@ export const CohortPresenceCard: React.FC<CohortPresenceCardProps> = ({
       name: st.name,
       designation: `${st.classGroup} · ${st.status}`,
       portraitSeed: st.portraitSeed,
+      gender: st.gender,
     }));
   }, [students, activeGroupFilter]);
 

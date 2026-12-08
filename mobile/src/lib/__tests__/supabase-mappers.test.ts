@@ -90,3 +90,19 @@ test('mapLeaveRowsToRequests & buildStudentNotifications reflect approved leaves
   });
   assert.ok(notifs.some((n) => n.type === 'success'));
 });
+
+test('mapStudentRowToProfile preserves gender and portraitSeed for Mobile Avatar', () => {
+  const female = mapStudentRowToProfile({
+    id: 'std-f',
+    student_code: 'STD2026101',
+    name: 'Maria Moore',
+    email: 'maria.moore@school.edu',
+    class_group: 'Grade 12 · Science',
+    homeroom: 'Grade 12 · Science',
+    account_status: 'Active',
+    gender: 'Female',
+    portrait_seed: 3,
+  });
+  assert.equal(female.gender, 'Female');
+  assert.equal(female.portraitSeed, 3);
+});

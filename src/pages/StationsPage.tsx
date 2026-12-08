@@ -469,7 +469,7 @@ export const StationsPage: React.FC = () => {
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               {st ? (
-                                <PortraitAvatar seed={st.portraitSeed} name={st.name} size="sm" />
+                                <PortraitAvatar seed={st.portraitSeed} gender={st.gender} name={st.name} size="sm" />
                               ) : (
                                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#FEF2F2] text-[#D13B38]">
                                   <ShieldAlert className="size-4" />
@@ -532,6 +532,7 @@ export const StationsPage: React.FC = () => {
                     {latestStudent ? (
                       <PortraitAvatar
                         seed={latestStudent.portraitSeed}
+                        gender={latestStudent.gender}
                         name={latestStudent.name}
                         size="lg"
                       />
@@ -593,7 +594,7 @@ export const StationsPage: React.FC = () => {
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             {st ? (
-                              <PortraitAvatar seed={st.portraitSeed} name={st.name} size="sm" />
+                              <PortraitAvatar seed={st.portraitSeed} gender={st.gender} name={st.name} size="sm" />
                             ) : (
                               <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FEF2F2] text-[#D13B38]">
                                 <ShieldAlert className="size-3.5" />
@@ -802,6 +803,7 @@ export const StationsPage: React.FC = () => {
                   {latestStudent && (
                     <PortraitAvatar
                       seed={latestStudent.portraitSeed}
+                      gender={latestStudent.gender}
                       name={latestStudent.name}
                       size="sm"
                     />

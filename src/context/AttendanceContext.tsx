@@ -46,6 +46,7 @@ import type {
   StaffMember,
   StaffRole,
   Student,
+  UserGender,
 } from '@/types/attendance';
 
 export interface AddStaffInput {
@@ -53,6 +54,7 @@ export interface AddStaffInput {
   email: string;
   role: StaffRole;
   password: string;
+  gender?: UserGender;
 }
 
 export interface AddStudentInput {
@@ -64,6 +66,7 @@ export interface AddStudentInput {
   guardianName?: string;
   guardianPhone?: string;
   password?: string;
+  gender?: UserGender;
 }
 
 export interface AddClassInput {
@@ -98,6 +101,7 @@ const EMPTY_STAFF: StaffMember = {
   email: '',
   role: 'Coordinator',
   portraitSeed: 1,
+  gender: 'Female',
 };
 
 interface AttendanceContextValue {

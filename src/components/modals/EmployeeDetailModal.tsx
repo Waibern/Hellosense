@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import type { UserGender } from '@/types/attendance';
 import {
   Dialog,
   DialogContent,
@@ -88,6 +89,7 @@ export const EmployeeDetailModal: React.FC = () => {
   );
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [editGender, setEditGender] = useState<UserGender>('Female');
   const [editClass, setEditClass] = useState<string>(classes[0]?.name ?? 'Grade 12 · Science');
   const [editGuardianName, setEditGuardianName] = useState('');
   const [editGuardianPhone, setEditGuardianPhone] = useState('');
@@ -103,6 +105,7 @@ export const EmployeeDetailModal: React.FC = () => {
       setActiveTab(selectedStudentTab);
       setEditName(student.name);
       setEditEmail(student.email);
+      setEditGender(student.gender);
       setEditClass(student.classGroup);
       setEditGuardianName(student.guardianName ?? '');
       setEditGuardianPhone(student.guardianPhone ?? '');
@@ -127,6 +130,7 @@ export const EmployeeDetailModal: React.FC = () => {
     updateStudent(student.id, {
       name: editName.trim(),
       email: editEmail.trim(),
+      gender: editGender,
       classGroup: editClass,
       homeroom: editClass,
       guardianName: editGuardianName.trim() || undefined,
@@ -155,7 +159,12 @@ export const EmployeeDetailModal: React.FC = () => {
         <DialogHeader className="px-6 pt-6 pb-4">
           <div className="flex items-start justify-between gap-4 pr-9">
             <div className="flex min-w-0 items-center gap-3.5">
-              <PortraitAvatar seed={student.portraitSeed} name={student.name} size="lg" />
+              <PortraitAvatar
+                seed={student.portraitSeed}
+                gender={student.gender}
+                name={student.name}
+                size="lg"
+              />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <DialogTitle className="truncate text-[18px] font-semibold tracking-[-0.02em] text-foreground">
@@ -440,6 +449,23 @@ export const EmployeeDetailModal: React.FC = () => {
                                 {cg.name}
                               </SelectItem>
                             ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field>
+                      <FieldLabel className="text-[11px]">Gender</FieldLabel>
+                      <Select
+                        value={editGender}
+                        onValueChange={(v) => setEditGender(v as UserGender)}
+                      >
+                        <SelectTrigger aria-label="Edit student gender" className="h-9 rounded-[12px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="Female">Female</SelectItem>
+                            <SelectItem value="Male">Male</SelectItem>
                           </SelectGroup>
                         </SelectContent>
                       </Select>

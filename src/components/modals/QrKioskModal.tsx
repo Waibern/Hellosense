@@ -223,6 +223,7 @@ export const QrKioskModal: React.FC = () => {
                       <div className="flex min-w-0 items-center gap-2.5">
                         <PortraitAvatar
                           seed={matched?.portraitSeed ?? 1}
+                          gender={matched?.gender}
                           name={ev.studentName}
                           size="sm"
                         />

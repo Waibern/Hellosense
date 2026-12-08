@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Upload } from 'lucide-react';
 import { AddStudentInput, useAttendance } from '@/context/AttendanceContext';
+import type { UserGender } from '@/types/attendance';
 import { DialogShell } from '@/components/ui/DialogShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ export const ImportStudentsModal: React.FC = () => {
   const [defaultClass, setDefaultClass] = useState<string>(
     classes[0]?.name ?? 'Grade 12 · Science'
   );
+  const [defaultGender, setDefaultGender] = useState<UserGender>('Female');
 
   useEffect(() => {
     if (classes.length && !classes.some((c) => c.name === defaultClass)) {
@@ -66,8 +68,17 @@ export const ImportStudentsModal: React.FC = () => {
           ? cols[2]
           : `${name.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@school.edu`;
 
+      const rawGender = (cols[5] ?? '').toLowerCase();
+      const gender: UserGender =
+        rawGender === 'male' || rawGender === 'm'
+          ? 'Male'
+          : rawGender === 'female' || rawGender === 'f'
+            ? 'Female'
+            : defaultGender;
+
       results.push({
         name,
+        gender,
         classGroup: matchedClass,
         homeroom: matchedClass,
         email,
@@ -77,7 +88,7 @@ export const ImportStudentsModal: React.FC = () => {
       });
     }
     return results;
-  }, [rawText, classes, defaultClass]);
+  }, [rawText, classes, defaultClass, defaultGender]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -109,28 +120,48 @@ export const ImportStudentsModal: React.FC = () => {
       open={importStudentsModalOpen}
       onOpenChange={setImportStudentsModalOpen}
       title="Batch Import Students (CSV)"
-      description="Paste comma-separated rows (Name, Class, Email, Guardian, Phone) or upload a .csv file."
+      description="Paste comma-separated rows (Name, Class, Email, Guardian, Phone, Gender) or upload a .csv file."
       maxWidthClass="max-w-2xl"
     >
       <FieldGroup>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Field className="flex-row items-center gap-2">
-            <FieldLabel className="shrink-0">Fallback Class:</FieldLabel>
-            <Select value={defaultClass} onValueChange={setDefaultClass}>
-              <SelectTrigger className="h-8 w-[180px] text-[12px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {classes.map((c) => (
-                    <SelectItem key={c.id} value={c.name}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <Field className="flex-row items-center gap-2">
+              <FieldLabel className="shrink-0">Fallback Class:</FieldLabel>
+              <Select value={defaultClass} onValueChange={setDefaultClass}>
+                <SelectTrigger className="h-8 w-[180px] text-[12px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {classes.map((c) => (
+                      <SelectItem key={c.id} value={c.name}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field className="flex-row items-center gap-2">
+              <FieldLabel className="shrink-0">Default Gender:</FieldLabel>
+              <Select
+                value={defaultGender}
+                onValueChange={(v) => setDefaultGender(v as UserGender)}
+              >
+                <SelectTrigger aria-label="Default student gender" className="h-8 w-[110px] text-[12px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Female">Female</SelectItem>
+                    <SelectItem value="Male">Male</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
 
           <label className="apple-press inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11.5px] font-medium text-foreground transition-colors hover:border-primary/45 hover:text-primary">
             <Upload className="size-3.5" />
@@ -149,7 +180,7 @@ export const ImportStudentsModal: React.FC = () => {
           onChange={(e) => setRawText(e.target.value)}
           rows={4}
           aria-label="CSV student lines"
-          placeholder="Name, Class, Email, Guardian Name, Guardian Phone"
+          placeholder="Name, Class, Email, Guardian Name, Guardian Phone, Male/Female"
           className="bg-secondary/50 font-mono text-[12px]"
         />
 
@@ -183,7 +214,10 @@ export const ImportStudentsModal: React.FC = () => {
                       <span className="font-medium text-foreground">{row.name}</span>
                       <span className="ml-2 text-[11px] text-muted-foreground">{row.email}</span>
                     </div>
-                    <Badge variant="secondary">{row.classGroup}</Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline">{row.gender ?? defaultGender}</Badge>
+                      <Badge variant="secondary">{row.classGroup}</Badge>
+                    </div>
                   </div>
                 ))}
               </div>

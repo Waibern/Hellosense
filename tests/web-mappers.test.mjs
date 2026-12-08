@@ -98,3 +98,38 @@ test('chart aggregators return structured buckets from historical attendance wit
   ]);
   assert.equal(weekday.length, 7);
 });
+
+import { getAvatarTheme } from '../src/lib/avatarThemes.ts';
+
+test('mapTodayAttendanceRow preserves gender and getAvatarTheme separates Male and Female sets', () => {
+  const mapped = mapTodayAttendanceRow({
+    id: 'uuid-m1',
+    student_code: 'STD2026102',
+    name: 'Stephen Wong',
+    homeroom: 'Grade 11 · Science',
+    class_group: 'Grade 11 · Science',
+    email: 'stephen.wong@school.edu',
+    guardian_name: null,
+    guardian_phone: null,
+    portrait_seed: 2,
+    gender: 'Male',
+    account_status: 'Active',
+    allowed_zones: ['Main Gate'],
+    presence: 'Absent',
+    check_in_at: null,
+    status: 'Awaiting QR',
+    notes: '',
+    last_station: 'Main Gate QR A1',
+    recap_status: 'Needs Review',
+    parent_notified_at: null,
+    present_days: 8,
+    late_count_month: 0,
+  });
+  assert.equal(mapped.gender, 'Male');
+
+  const maleTheme = getAvatarTheme(1, 'Male');
+  const femaleTheme = getAvatarTheme(1, 'Female');
+  assert.equal(maleTheme.gender, 'Male');
+  assert.equal(femaleTheme.gender, 'Female');
+  assert.notEqual(maleTheme.style, femaleTheme.style);
+});

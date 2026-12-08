@@ -24,6 +24,8 @@ export interface StudentDbRow {
   class_group: string;
   homeroom: string;
   account_status: string;
+  gender?: string | null;
+  portrait_seed?: number | null;
 }
 
 export interface AttendanceDbRow {
@@ -94,6 +96,8 @@ export function mapStudentRowToProfile(row: StudentDbRow): UserProfile {
     email: row.email,
     employeeCode: row.student_code,
     avatarInitials: computeInitials(row.name),
+    gender: row.gender === 'Male' || row.gender === 'Female' ? row.gender : 'Female',
+    portraitSeed: row.portrait_seed ?? 1,
     accountStatus: row.account_status === 'Active' ? 'Active' : 'Suspended',
   };
 }

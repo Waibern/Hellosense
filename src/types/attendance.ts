@@ -18,6 +18,8 @@ export type AttendanceStatus =
 
 export type StudentStatus = 'Active' | 'Suspended' | 'Graduated';
 
+export type UserGender = 'Male' | 'Female';
+
 export type StationStatus = 'Online' | 'Degraded' | 'Offline';
 
 export type ClassGroup = string;
@@ -47,6 +49,7 @@ export interface Student {
   guardianPhone?: string;
   parentNotifiedAt?: string;
   portraitSeed: number;
+  gender: UserGender;
   accountStatus: StudentStatus;
   allowedZones: string[];
   presence: PresenceState;
@@ -103,6 +106,7 @@ export interface LeaveRequest {
   homeroom: string;
   classGroup: ClassGroup;
   portraitSeed: number;
+  gender: UserGender;
   leaveType: 'Excused Leave' | 'Sick Leave' | 'School Activity' | 'Half-Day Pass';
   startDate?: string; // YYYY-MM-DD
   endDate?: string;   // YYYY-MM-DD
@@ -135,4 +139,5 @@ export interface StaffMember {
   email: string;
   role: StaffRole;
   portraitSeed: number;
+  gender: UserGender;
 }

@@ -68,6 +68,7 @@ export const AttendanceInsightCard: React.FC<AttendanceInsightCardProps> = ({
                     <div className="flex min-w-0 items-center gap-2">
                       <PortraitAvatar
                         seed={lv.portraitSeed}
+                        gender={lv.gender}
                         name={lv.studentName}
                         size="sm"
                       />

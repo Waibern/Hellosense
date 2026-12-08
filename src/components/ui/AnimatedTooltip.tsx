@@ -9,6 +9,7 @@ import {
 } from 'motion/react';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { cn } from '@/lib/utils';
+import type { UserGender } from '@/types/attendance';
 
 export interface AnimatedTooltipItem {
   id: number | string;
@@ -16,6 +17,7 @@ export interface AnimatedTooltipItem {
   designation: string;
   image?: string;
   portraitSeed?: number;
+  gender?: UserGender;
 }
 
 interface AnimatedTooltipProps {
@@ -137,6 +139,7 @@ export const AnimatedTooltip: React.FC<AnimatedTooltipProps> = ({
               ) : item.portraitSeed !== undefined ? (
                 <PortraitAvatar
                   seed={item.portraitSeed}
+                  gender={item.gender}
                   name={item.name}
                   size="sm"
                 />

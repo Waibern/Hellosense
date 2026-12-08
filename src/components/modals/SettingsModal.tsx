@@ -25,7 +25,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { formatAlphaCutoffLabel, formatBellCutoffLabel } from '@/lib/attendanceMetrics';
 import { cn } from '@/lib/utils';
-import { StaffRole } from '@/types/attendance';
+import { StaffRole, UserGender } from '@/types/attendance';
 
 const STAFF_ROLES: StaffRole[] = [
   'Admin',
@@ -58,6 +58,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<StaffRole>('Coordinator');
+  const [gender, setGender] = useState<UserGender>('Female');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -82,6 +83,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         name: cleanName,
         email: cleanEmail,
         role,
+        gender,
         password: cleanPassword,
       });
       if (!created) return;
@@ -90,6 +92,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setEmail('');
       setPassword('');
       setRole('Coordinator');
+      setGender('Female');
       setAddingStaff(false);
     } finally {
       setSubmitting(false);
@@ -141,7 +144,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="space-y-3 rounded-[16px] border border-border bg-secondary/45 p-3.5"
             >
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="space-y-1">
+                <div className="space-y-1 sm:col-span-2">
                   <label className="text-[11px] font-medium text-muted-foreground">
                     Full Name
                   </label>
@@ -167,6 +170,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             {r}
                           </SelectItem>
                         ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">
+                    Gender
+                  </label>
+                  <Select value={gender} onValueChange={(v) => setGender(v as UserGender)}>
+                    <SelectTrigger aria-label="Staff gender">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="Female">Female</SelectItem>
+                        <SelectItem value="Male">Male</SelectItem>
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -228,6 +247,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                       <PortraitAvatar
                         seed={member.portraitSeed}
+                        gender={member.gender}
                         name={member.name}
                         size="sm"
                         verified={isActive}

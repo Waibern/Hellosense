@@ -611,6 +611,7 @@ export const LeavesPage: React.FC = () => {
                       <div className="flex items-center gap-2.5">
                         <PortraitAvatar
                           seed={lv.portraitSeed}
+                          gender={lv.gender}
                           name={lv.studentName}
                           size="sm"
                         />
@@ -772,6 +773,7 @@ export const LeavesPage: React.FC = () => {
                   <div className="flex min-w-0 items-center gap-3">
                     <PortraitAvatar
                       seed={inspectingLeave.portraitSeed}
+                      gender={inspectingLeave.gender}
                       name={inspectingLeave.studentName}
                       size="lg"
                     />

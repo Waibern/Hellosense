@@ -93,6 +93,7 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
                       >
                         <PortraitAvatar
                           seed={st.portraitSeed}
+                          gender={st.gender}
                           name={st.name}
                           size="sm"
                         />

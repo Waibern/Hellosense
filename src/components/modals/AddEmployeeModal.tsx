@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import type { UserGender } from '@/types/attendance';
 import { DialogShell } from '@/components/ui/DialogShell';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ export const AddEmployeeModal: React.FC = () => {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [gender, setGender] = useState<UserGender>('Female');
   const [classGroup, setClassGroup] = useState<string>(classes[0]?.name ?? 'Grade 12 · Science');
   const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
@@ -49,6 +51,7 @@ export const AddEmployeeModal: React.FC = () => {
     try {
       const created = await addStudent({
         name,
+        gender,
         homeroom: classGroup,
         classGroup,
         email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@school.edu`,
@@ -61,6 +64,7 @@ export const AddEmployeeModal: React.FC = () => {
 
       setName('');
       setEmail('');
+      setGender('Female');
       setGuardianName('');
       setGuardianPhone('');
       setPassword('');
@@ -122,6 +126,21 @@ export const AddEmployeeModal: React.FC = () => {
             </Field>
 
             <Field>
+              <FieldLabel>Gender</FieldLabel>
+              <Select value={gender} onValueChange={(v) => setGender(v as UserGender)}>
+                <SelectTrigger aria-label="Select gender">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Female">Female</SelectItem>
+                    <SelectItem value="Male">Male</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field className="sm:col-span-2">
               <FieldLabel htmlFor="std-email">School Email</FieldLabel>
               <Input
                 id="std-email"

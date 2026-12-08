@@ -64,7 +64,9 @@ export async function signInStudent(
 
   const { data: studentRow, error: stErr } = await client
     .from('students')
-    .select('id, auth_user_id, student_code, name, email, class_group, homeroom, account_status')
+    .select(
+      'id, auth_user_id, student_code, name, email, class_group, homeroom, account_status, gender, portrait_seed'
+    )
     .eq('auth_user_id', data.user.id)
     .maybeSingle();
 
@@ -95,7 +97,9 @@ export async function restoreStudentSession(): Promise<{
 
   const { data: studentRow } = await supabase
     .from('students')
-    .select('id, auth_user_id, student_code, name, email, class_group, homeroom, account_status')
+    .select(
+      'id, auth_user_id, student_code, name, email, class_group, homeroom, account_status, gender, portrait_seed'
+    )
     .eq('auth_user_id', session.user.id)
     .maybeSingle();
 
@@ -137,7 +141,9 @@ export async function fetchStudentPortalData(
   const [studentRes, gateRes, attRes, leavesRes] = await Promise.all([
     client
       .from('students')
-      .select('id, auth_user_id, student_code, name, email, class_group, homeroom, account_status')
+      .select(
+      'id, auth_user_id, student_code, name, email, class_group, homeroom, account_status, gender, portrait_seed'
+    )
       .eq('id', studentId)
       .single(),
     client.rpc('get_gate_status'),

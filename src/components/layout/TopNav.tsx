@@ -286,6 +286,7 @@ export const TopNav: React.FC = () => {
                 >
                   <PortraitAvatar
                     seed={activeStaff.portraitSeed}
+                    gender={activeStaff.gender}
                     name={activeStaff.name}
                     size="md"
                     verified

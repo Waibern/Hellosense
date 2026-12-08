@@ -601,7 +601,7 @@ export const AttendanceRecapPage: React.FC = () => {
                 >
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <PortraitAvatar seed={row.st.portraitSeed} name={row.st.name} size="md" />
+                      <PortraitAvatar seed={row.st.portraitSeed} gender={row.st.gender} name={row.st.name} size="md" />
                       <div>
                         <div className="text-[12.5px] font-medium whitespace-nowrap text-[#0F172A]">
                           {row.st.name}
@@ -726,6 +726,7 @@ export const AttendanceRecapPage: React.FC = () => {
                 <div className="flex items-center gap-3">
                   <PortraitAvatar
                     seed={selectedDetail.st.portraitSeed}
+                    gender={selectedDetail.st.gender}
                     name={selectedDetail.st.name}
                     size="lg"
                   />
@@ -979,7 +980,7 @@ export const AttendanceRecapPage: React.FC = () => {
                       className="flex w-full items-center justify-between gap-3 rounded-[14px] border border-[#E6EAF0] bg-[#F8FAFC] p-3 text-left transition-colors hover:border-[#93C5FD]"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <PortraitAvatar seed={r.st.portraitSeed} name={r.st.name} size="sm" />
+                        <PortraitAvatar seed={r.st.portraitSeed} gender={r.st.gender} name={r.st.name} size="sm" />
                         <div className="min-w-0">
                           <p className="truncate text-[13px] font-semibold text-[#0F172A]">
                             {r.st.name}

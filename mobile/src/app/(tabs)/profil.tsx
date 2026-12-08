@@ -39,7 +39,12 @@ export default function ProfilScreen() {
           </Text>
 
           <Card className="p-5 flex-row items-center gap-4">
-            <Avatar initials={user.avatarInitials} size={58} />
+            <Avatar
+              initials={user.avatarInitials}
+              gender={user.gender}
+              portraitSeed={user.portraitSeed}
+              size={58}
+            />
             <View className="flex-1">
               <Text className="text-[18px] font-bold text-slate-900">
                 {user.name}

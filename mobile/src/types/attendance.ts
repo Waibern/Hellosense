@@ -12,6 +12,8 @@ export interface ShiftPolicy {
   endTime: string; // "15:00"
 }
 
+export type UserGender = 'Male' | 'Female';
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -20,6 +22,8 @@ export interface UserProfile {
   email: string;
   employeeCode: string;
   avatarInitials: string;
+  gender?: UserGender;
+  portraitSeed?: number;
   accountStatus: 'Active' | 'Suspended';
 }
 

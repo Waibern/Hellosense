@@ -1,36 +1,27 @@
 import React from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { getAvatarTheme } from '@/lib/avatarThemes';
 import { cn } from '@/lib/utils';
+import type { UserGender } from '@/types/attendance';
 
 interface PortraitAvatarProps {
   seed: number;
+  gender?: UserGender;
   name: string;
   size?: 'sm' | 'md' | 'lg';
   verified?: boolean;
   className?: string;
 }
 
-const AVATAR_THEMES = [
-  { bg: '#F2E7DF', skin: '#F3C7AE', hair: '#4A2C2A', shirt: '#3B4254', style: 'long' },
-  { bg: '#E3ECF5', skin: '#E9BA9E', hair: '#1F2937', shirt: '#475569', style: 'short' },
-  { bg: '#EFE6E3', skin: '#F5CDB6', hair: '#3B2322', shirt: '#1E293B', style: 'waves' },
-  { bg: '#E7EEF0', skin: '#E7B69B', hair: '#5C3828', shirt: '#334155', style: 'bob' },
-  { bg: '#E5ECF4', skin: '#D49A7A', hair: '#18181B', shirt: '#1E3A8A', style: 'short' },
-  { bg: '#F0EAE2', skin: '#C68868', hair: '#1F1B24', shirt: '#0F766E', style: 'bun' },
-  { bg: '#E9EEF2', skin: '#EBC2A8', hair: '#292524', shirt: '#374151', style: 'crop' },
-  { bg: '#F3E9EC', skin: '#E8B89E', hair: '#432818', shirt: '#312E81', style: 'waves' },
-  { bg: '#E6ECEA', skin: '#F0C5AB', hair: '#1E293B', shirt: '#0F172A', style: 'short' },
-  { bg: '#EAEFF6', skin: '#E7B99D', hair: '#6B4226', shirt: '#334155', style: 'crop' },
-];
-
 export const PortraitAvatar: React.FC<PortraitAvatarProps> = ({
   seed,
+  gender,
   name,
   size = 'md',
   verified = false,
   className,
 }) => {
-  const theme = AVATAR_THEMES[Math.abs(seed - 1) % AVATAR_THEMES.length];
+  const theme = getAvatarTheme(seed, gender);
   const dims =
     size === 'sm' ? 'h-8 w-8' : size === 'lg' ? 'h-12 w-12' : 'h-9 w-9';
 
@@ -44,50 +35,116 @@ export const PortraitAvatar: React.FC<PortraitAvatarProps> = ({
             role="img"
             aria-label={name}
           >
-        <rect width="64" height="64" rx="32" fill={theme.bg} />
-        {/* Hair back layer for long/waves/bob */}
-        {(theme.style === 'long' || theme.style === 'waves') && (
-          <path
-            d="M16 32c0-10.5 7-18 16-18s16 7.5 16 18v18H16V32z"
-            fill={theme.hair}
-          />
-        )}
-        {theme.style === 'bob' && (
-          <path
-            d="M17 30c0-9.5 6.5-16 15-16s15 6.5 15 16v12H17V30z"
-            fill={theme.hair}
-          />
-        )}
-        {theme.style === 'bun' && (
-          <>
-            <circle cx="32" cy="12" r="7" fill={theme.hair} />
-            <path d="M18 30c0-8.8 6.3-15 14-15s14 6.2 14 15v8H18v-8z" fill={theme.hair} />
-          </>
-        )}
-        {/* Shoulders / collar */}
-        <path
-          d="M11 64c2-11.5 10.5-17 21-17s19 5.5 21 17H11z"
-          fill={theme.shirt}
-        />
-        {/* Neck */}
-        <rect x="27" y="38" width="10" height="11" rx="5" fill={theme.skin} />
-        {/* Face */}
-        <ellipse cx="32" cy="30" rx="11.5" ry="13.5" fill={theme.skin} />
-        {/* Hair top / bangs */}
-        {theme.style === 'short' || theme.style === 'crop' ? (
-          <path
-            d="M20 28c0-8 5-13.5 12-13.5S44 20 44 28c-1.5-4-4.5-6.2-12-6.2S21.5 24 20 28z"
-            fill={theme.hair}
-          />
-        ) : (
-          <path
-            d="M20.2 28.5c0.6-7.5 5.6-12.5 11.8-12.5 6.2 0 11.2 5 11.8 12.5-2.8-3.8-6.4-5.3-11.8-5.3s-9 1.5-11.8 5.3z"
-            fill={theme.hair}
-          />
-        )}
-        {/* Subtle facial features */}
-        <circle cx="27.5" cy="30.5" r="1.25" fill="#1F2937" />
-        <circle cx="36.5" cy="30.5" r="1.25" fill="#1F2937" />
+            <rect width="64" height="64" rx="32" fill={theme.bg} />
+
+            {/* Female back hair / hijab layer */}
+            {theme.gender === 'Female' && (theme.style === 'long' || theme.style === 'waves') && (
+              <path
+                d="M16 32c0-10.5 7-18 16-18s16 7.5 16 18v18H16V32z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Female' && theme.style === 'bob' && (
+              <path
+                d="M17 30c0-9.5 6.5-16 15-16s15 6.5 15 16v12H17V30z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Female' && theme.style === 'bun' && (
+              <>
+                <circle cx="32" cy="12" r="7" fill={theme.hair} />
+                <path d="M18 30c0-8.8 6.3-15 14-15s14 6.2 14 15v8H18v-8z" fill={theme.hair} />
+              </>
+            )}
+            {theme.gender === 'Female' && theme.style === 'hijab' && (
+              <path
+                d="M15 34c0-11.5 7.2-19.5 17-19.5S49 22.5 49 34v18H15V34z"
+                fill={theme.hair}
+              />
+            )}
+
+            {/* Shoulders / collar */}
+            <path
+              d="M11 64c2-11.5 10.5-17 21-17s19 5.5 21 17H11z"
+              fill={theme.shirt}
+            />
+            {theme.gender === 'Male' && (
+              <path
+                d="M25.5 47.5 32 53l6.5-5.5"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeOpacity="0.45"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+
+            {/* Hijab drape over neck/chest */}
+            {theme.gender === 'Female' && theme.style === 'hijab' ? (
+              <path
+                d="M18 40c3 8 8.5 13 14 13s11-5 14-13v13H18V40z"
+                fill={theme.hair}
+              />
+            ) : (
+              <rect x="27" y="38" width="10" height="11" rx="5" fill={theme.skin} />
+            )}
+
+            {/* Face */}
+            <ellipse cx="32" cy="30" rx="11.5" ry="13.5" fill={theme.skin} />
+
+            {/* Top hair / bangs / hijab framing */}
+            {theme.gender === 'Male' && theme.style === 'short-fade' && (
+              <path
+                d="M20 28c0-8.5 5-14 12-14s12 5.5 12 14c-1.8-4.2-5.2-6-12-6s-10.2 1.8-12 6z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Male' && theme.style === 'side-part' && (
+              <path
+                d="M19.8 28.5c0.4-8.8 5.4-14.5 12.6-14.5 6.8 0 11.2 4.8 11.8 13-3.2-3.5-8.5-4.4-14.5-2.6-4.2 1.2-7.4 2.4-9.9 4.1z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Male' && theme.style === 'curly-crop' && (
+              <path
+                d="M20 27.5c-0.5-3.2 1.2-6.5 4-7.5 1.2-3.5 4.8-5.5 8-5.2 3.4-0.3 6.8 1.7 8 5.2 2.8 1 4.5 4.3 4 7.5-2.2-3-5.8-4.2-12-4.2s-9.8 1.2-12 4.2z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Male' && theme.style === 'buzz' && (
+              <path
+                d="M20.5 27c0.5-7 5-11.5 11.5-11.5S43 20 43.5 27c-2.2-3-5.8-4.4-11.5-4.4S22.7 24 20.5 27z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Male' && theme.style === 'quiff' && (
+              <path
+                d="M20 28c0-7.5 4-15 13-15.5 6.2-0.4 11 4.5 11 13.5-2.4-4-6.4-5.4-12.5-4.6-4.6 0.6-8.4 2.8-11.5 6.6z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Female' && theme.style === 'hijab' && (
+              <path
+                d="M19.5 31c0-9 5.2-15.5 12.5-15.5S44.5 22 44.5 31c-2.8-5.8-7.2-8.2-12.5-8.2S22.3 25.2 19.5 31z"
+                fill={theme.hair}
+              />
+            )}
+            {theme.gender === 'Female' && theme.style !== 'hijab' && (
+              <path
+                d="M20.2 28.5c0.6-7.5 5.6-12.5 11.8-12.5 6.2 0 11.2 5 11.8 12.5-2.8-3.8-6.4-5.3-11.8-5.3s-9 1.5-11.8 5.3z"
+                fill={theme.hair}
+              />
+            )}
+
+            {/* Facial features */}
+            <circle cx="27.5" cy="30.5" r="1.25" fill="#1F2937" />
+            <circle cx="36.5" cy="30.5" r="1.25" fill="#1F2937" />
+            {theme.gender === 'Male' && (
+              <>
+                <path d="M25.5 27.6h4M34.5 27.6h4" stroke={theme.hair} strokeWidth="1.2" strokeLinecap="round" />
+              </>
+            )}
             <path
               d="M28.5 36.2c1.1 1 2.2 1.4 3.5 1.4s2.4-0.4 3.5-1.4"
               fill="none"

@@ -15,13 +15,13 @@ on conflict (name) do nothing;
 
 -- 1. Staff (Admin, Coordinator & Homeroom Teachers)
 insert into public.staff (
-  name, email, role, homeroom_class, room, portrait_seed, is_active
+  name, email, role, homeroom_class, room, portrait_seed, gender, is_active
 ) values
-  ('Ms. Sarah Jenkins', 'admin@school.edu',         'Admin',            null,                 'Main Office', 3, true),
-  ('David Kim',         'david.kim@school.edu',     'Coordinator',      'Grade 11 · Science', 'Room 204',    2, true),
-  ('Ms. Clara Hayes',   'clara.hayes@school.edu',   'Homeroom Teacher', 'Grade 11 · Arts',    'Studio 102',  4, true),
-  ('Mr. Omar Patel',    'omar.patel@school.edu',    'Homeroom Teacher', 'Grade 10 · Science', 'Room 108',    7, true),
-  ('Ms. Hannah Brooks', 'hannah.brooks@school.edu', 'Homeroom Teacher', 'Grade 12 · Social',  'Room 305',    8, true)
+  ('Ms. Sarah Jenkins', 'admin@school.edu',         'Admin',            null,                 'Main Office', 3, 'Female', true),
+  ('David Kim',         'david.kim@school.edu',     'Coordinator',      'Grade 11 · Science', 'Room 204',    2, 'Male',   true),
+  ('Ms. Clara Hayes',   'clara.hayes@school.edu',   'Homeroom Teacher', 'Grade 11 · Arts',    'Studio 102',  4, 'Female', true),
+  ('Mr. Omar Patel',    'omar.patel@school.edu',    'Homeroom Teacher', 'Grade 10 · Science', 'Room 108',    7, 'Male',   true),
+  ('Ms. Hannah Brooks', 'hannah.brooks@school.edu', 'Homeroom Teacher', 'Grade 12 · Social',  'Room 305',    8, 'Female', true)
 on conflict (email) do nothing;
 
 -- 2. Single School Gate Config (07:00 bell + 12:00 Alpha cutoff)
@@ -49,18 +49,18 @@ on conflict (id) do update set
 -- 3. Students (10 Initial Students)
 insert into public.students (
   student_code, name, homeroom, class_group, email, guardian_name, guardian_phone,
-  portrait_seed, account_status, allowed_zones
+  portrait_seed, gender, account_status, allowed_zones
 ) values
-  ('STD2026101', 'Maria Moore',     'Grade 12 · Science', 'Grade 12 · Science', 'maria.moore@school.edu',     'Linda Moore',      '(555) 201-4812', 1,  'Active',    array['Main Gate']),
-  ('STD2026102', 'Stephen Wong',    'Grade 11 · Science', 'Grade 11 · Science', 'stephen.wong@school.edu',    'Mei Wong',         '(555) 204-8391', 2,  'Active',    array['Main Gate']),
-  ('STD2026103', 'Rebecca Miller',  'Grade 12 · Science', 'Grade 12 · Science', 'rebecca.miller@school.edu',  'Thomas Miller',    '(555) 318-2210', 3,  'Active',    array['Main Gate']),
-  ('STD2026104', 'Elena Vance',     'Grade 11 · Arts',    'Grade 11 · Arts',    'elena.vance@school.edu',     'Victor Vance',     '(555) 482-9914', 4,  'Active',    array['Main Gate']),
-  ('STD2026105', 'Marcus Bell',     'Grade 12 · Science', 'Grade 12 · Science', 'marcus.bell@school.edu',     'Angela Bell',      '(555) 619-7430', 5,  'Active',    array['Main Gate']),
-  ('STD2026106', 'Priya Nair',      'Grade 11 · Arts',    'Grade 11 · Arts',    'priya.nair@school.edu',      'Ananya Nair',      '(555) 745-1028', 6,  'Active',    array['Main Gate']),
-  ('STD2026107', 'Daniel Park',     'Grade 10 · Science', 'Grade 10 · Science', 'daniel.park@school.edu',     'Jisoo Park',       '(555) 832-6645', 7,  'Active',    array['Main Gate']),
-  ('STD2026108', 'Sophia Martinez', 'Grade 12 · Social',  'Grade 12 · Social',  'sophia.martinez@school.edu', 'Elena Martinez',   '(555) 912-3044', 8,  'Suspended', array['Main Gate']),
-  ('STD2026109', 'Lucas Chen',      'Grade 11 · Science', 'Grade 11 · Science', 'lucas.chen@school.edu',      'Wei Chen',         '(555) 390-5571', 9,  'Active',    array['Main Gate']),
-  ('STD2026110', 'Liam O''Connor',  'Grade 10 · Science', 'Grade 10 · Science', 'liam.oconnor@school.edu',    'Patrick O''Connor','(555) 504-1187', 10, 'Active',    array['Main Gate'])
+  ('STD2026101', 'Maria Moore',     'Grade 12 · Science', 'Grade 12 · Science', 'maria.moore@school.edu',     'Linda Moore',      '(555) 201-4812', 1,  'Female', 'Active',    array['Main Gate']),
+  ('STD2026102', 'Stephen Wong',    'Grade 11 · Science', 'Grade 11 · Science', 'stephen.wong@school.edu',    'Mei Wong',         '(555) 204-8391', 2,  'Male',   'Active',    array['Main Gate']),
+  ('STD2026103', 'Rebecca Miller',  'Grade 12 · Science', 'Grade 12 · Science', 'rebecca.miller@school.edu',  'Thomas Miller',    '(555) 318-2210', 3,  'Female', 'Active',    array['Main Gate']),
+  ('STD2026104', 'Elena Vance',     'Grade 11 · Arts',    'Grade 11 · Arts',    'elena.vance@school.edu',     'Victor Vance',     '(555) 482-9914', 4,  'Female', 'Active',    array['Main Gate']),
+  ('STD2026105', 'Marcus Bell',     'Grade 12 · Science', 'Grade 12 · Science', 'marcus.bell@school.edu',     'Angela Bell',      '(555) 619-7430', 5,  'Male',   'Active',    array['Main Gate']),
+  ('STD2026106', 'Priya Nair',      'Grade 11 · Arts',    'Grade 11 · Arts',    'priya.nair@school.edu',      'Ananya Nair',      '(555) 745-1028', 6,  'Female', 'Active',    array['Main Gate']),
+  ('STD2026107', 'Daniel Park',     'Grade 10 · Science', 'Grade 10 · Science', 'daniel.park@school.edu',     'Jisoo Park',       '(555) 832-6645', 7,  'Male',   'Active',    array['Main Gate']),
+  ('STD2026108', 'Sophia Martinez', 'Grade 12 · Social',  'Grade 12 · Social',  'sophia.martinez@school.edu', 'Elena Martinez',   '(555) 912-3044', 8,  'Female', 'Suspended', array['Main Gate']),
+  ('STD2026109', 'Lucas Chen',      'Grade 11 · Science', 'Grade 11 · Science', 'lucas.chen@school.edu',      'Wei Chen',         '(555) 390-5571', 9,  'Male',   'Active',    array['Main Gate']),
+  ('STD2026110', 'Liam O''Connor',  'Grade 10 · Science', 'Grade 10 · Science', 'liam.oconnor@school.edu',    'Patrick O''Connor','(555) 504-1187', 10, 'Male',   'Active',    array['Main Gate'])
 on conflict (student_code) do nothing;
 
 -- 4. Today's Attendance

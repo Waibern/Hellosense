@@ -45,7 +45,7 @@ export async function signInStaff(
 
   const { data: staffRow, error: staffErr } = await client
     .from('staff')
-    .select('id, auth_user_id, name, email, role, portrait_seed, is_active')
+    .select('id, auth_user_id, name, email, role, portrait_seed, gender, is_active')
     .eq('auth_user_id', data.user.id)
     .maybeSingle();
 
@@ -72,7 +72,7 @@ export async function restoreStaffSession(): Promise<StaffMember | null> {
 
   const { data: staffRow } = await supabase
     .from('staff')
-    .select('id, auth_user_id, name, email, role, portrait_seed, is_active')
+    .select('id, auth_user_id, name, email, role, portrait_seed, gender, is_active')
     .eq('auth_user_id', session.user.id)
     .maybeSingle();
 

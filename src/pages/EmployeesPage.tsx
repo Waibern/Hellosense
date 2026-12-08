@@ -486,7 +486,7 @@ export const EmployeesPage: React.FC = () => {
 
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <PortraitAvatar seed={st.portraitSeed} name={st.name} size="md" />
+                          <PortraitAvatar seed={st.portraitSeed} gender={st.gender} name={st.name} size="md" />
                           <div>
                             <div className="flex items-center gap-1.5">
                               <span className="text-[12.5px] font-medium whitespace-nowrap text-[#0F172A]">
@@ -632,6 +632,7 @@ export const EmployeesPage: React.FC = () => {
             <div className="flex items-center gap-3 rounded-[14px] border border-[#FECACA] bg-[#FEF2F2] p-3">
               <PortraitAvatar
                 seed={confirmDeleteStudent.portraitSeed}
+                gender={confirmDeleteStudent.gender}
                 name={confirmDeleteStudent.name}
                 size="md"
               />

@@ -39,6 +39,7 @@ export type EditableStudentFields = Partial<
     | 'notes'
     | 'guardianName'
     | 'guardianPhone'
+    | 'gender'
   >
 >;
 
@@ -154,12 +155,12 @@ export async function fetchDashboardBootstrap(): Promise<DashboardBootstrapData>
     client
       .from('leaves')
       .select(
-        'id, student_id, leave_type, start_date, end_date, date_range_label, days, reason, attachment_name, attachment_url, approval_status, created_at, students(name, student_code, homeroom, class_group, portrait_seed)'
+        'id, student_id, leave_type, start_date, end_date, date_range_label, days, reason, attachment_name, attachment_url, approval_status, created_at, students(name, student_code, homeroom, class_group, portrait_seed, gender)'
       )
       .order('created_at', { ascending: false }),
     client
       .from('staff')
-      .select('id, auth_user_id, name, email, role, portrait_seed, is_active')
+      .select('id, auth_user_id, name, email, role, portrait_seed, gender, is_active')
       .eq('is_active', true)
       .order('created_at', { ascending: true }),
     fetchPaginatedAttendance(fromDateKey),
@@ -327,6 +328,7 @@ export async function updateStudentRecord(
   if (updates.allowedZones !== undefined) payload.allowed_zones = updates.allowedZones;
   if (updates.guardianName !== undefined) payload.guardian_name = updates.guardianName || null;
   if (updates.guardianPhone !== undefined) payload.guardian_phone = updates.guardianPhone || null;
+  if (updates.gender !== undefined) payload.gender = updates.gender;
 
   if (Object.keys(payload).length > 0) {
     const { error } = await client.from('students').update(payload).eq('id', studentId);

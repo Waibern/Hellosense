@@ -148,7 +148,12 @@ export default function HomeScreen() {
               onPress={() => router.push('/(tabs)/profil')}
               className="flex-row items-center gap-3 flex-1 pr-2"
             >
-              <Avatar initials={user.avatarInitials} size={46} />
+              <Avatar
+                initials={user.avatarInitials}
+                gender={user.gender}
+                portraitSeed={user.portraitSeed}
+                size={46}
+              />
               <View className="flex-1">
                 <Text
                   className="text-[16px] font-bold text-white"

@@ -12,6 +12,7 @@ import type {
   StationStatus,
   Student,
   StudentStatus,
+  UserGender,
   WeekdayRatePoint,
 } from '../types/attendance';
 
@@ -27,6 +28,7 @@ export interface TodayAttendanceDbRow {
   guardian_name: string | null;
   guardian_phone: string | null;
   portrait_seed: number;
+  gender?: string | null;
   account_status: string;
   allowed_zones: string[] | null;
   presence: string | null;
@@ -72,6 +74,7 @@ export interface LeaveJoinedDbRow {
     homeroom: string;
     class_group: string;
     portrait_seed: number;
+    gender?: string | null;
   } | null;
 }
 
@@ -107,6 +110,7 @@ export interface StaffDbRow {
   email: string;
   role: string;
   portrait_seed: number;
+  gender?: string | null;
   is_active?: boolean;
 }
 
@@ -157,6 +161,11 @@ function getSchoolMinutesOfDay(iso: string): number | null {
   return h * 60 + m;
 }
 
+function normalizeGender(raw: string | null | undefined, seed = 1): UserGender {
+  if (raw === 'Male' || raw === 'Female') return raw;
+  return seed % 2 === 0 ? 'Male' : 'Female';
+}
+
 export function mapTodayAttendanceRow(row: TodayAttendanceDbRow): Student {
   const checkInTime = formatSchoolClock(row.check_in_at);
   return {
@@ -170,6 +179,7 @@ export function mapTodayAttendanceRow(row: TodayAttendanceDbRow): Student {
     guardianPhone: row.guardian_phone ?? undefined,
     parentNotifiedAt: row.parent_notified_at ? formatSchoolClock(row.parent_notified_at) : undefined,
     portraitSeed: row.portrait_seed ?? 1,
+    gender: normalizeGender(row.gender, row.portrait_seed ?? 1),
     accountStatus: (row.account_status as StudentStatus) ?? 'Active',
     allowedZones: row.allowed_zones?.length ? row.allowed_zones : ['Main Gate'],
     presence: (row.presence as PresenceState) ?? 'Absent',
@@ -213,6 +223,7 @@ export function mapLeaveRow(row: LeaveJoinedDbRow): LeaveRequest {
     homeroom: row.students?.homeroom ?? '',
     classGroup: row.students?.class_group ?? '',
     portraitSeed: row.students?.portrait_seed ?? 1,
+    gender: normalizeGender(row.students?.gender, row.students?.portrait_seed ?? 1),
     leaveType: row.leave_type as LeaveRequest['leaveType'],
     startDate: row.start_date,
     endDate: row.end_date,
@@ -272,6 +283,7 @@ export function mapStaffRow(row: StaffDbRow): StaffMember {
     email: row.email,
     role: row.role as StaffRole,
     portraitSeed: row.portrait_seed ?? 1,
+    gender: normalizeGender(row.gender, row.portrait_seed ?? 1),
   };
 }
 
