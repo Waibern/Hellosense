@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAttendance } from '@/context/AttendanceContext';
+import { fetchAttendanceRange } from '@/services/attendanceService';
+import type { AttendanceHistoryDbRow } from '@/lib/supabaseMappers';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -83,6 +85,28 @@ export const AttendanceRecapPage: React.FC = () => {
   const [detailStudentId, setDetailStudentId] = useState<string | null>(null);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [breakdownTab, setBreakdownTab] = useState<BreakdownTab>('attendance');
+  const [rangeRows, setRangeRows] = useState<AttendanceHistoryDbRow[] | null>(null);
+
+  useEffect(() => {
+    const fromDate =
+      pickerMode === 'single' ? singleDate ?? new Date() : dateRange?.from ?? new Date();
+    const toDate =
+      pickerMode === 'single'
+        ? singleDate ?? new Date()
+        : dateRange?.to ?? dateRange?.from ?? new Date();
+
+    let cancelled = false;
+    fetchAttendanceRange(format(fromDate, 'yyyy-MM-dd'), format(toDate, 'yyyy-MM-dd'))
+      .then((rows) => {
+        if (!cancelled) setRangeRows(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setRangeRows(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pickerMode, singleDate, dateRange]);
 
   useEffect(() => {
     if (classFilter !== 'All' && !classes.some((c) => c.name === classFilter)) {
@@ -107,13 +131,20 @@ export const AttendanceRecapPage: React.FC = () => {
     return `${format(dateRange.from, 'dd MMM')} – ${format(dateRange.to, 'dd MMM yyyy')}`;
   }, [pickerMode, singleDate, dateRange]);
 
-  const scopedStudents = useMemo(
-    () =>
+  const scopedStudents = useMemo(() => {
+    const base =
       classFilter === 'All'
         ? students
-        : students.filter((s) => s.classGroup === classFilter),
-    [students, classFilter]
-  );
+        : students.filter((s) => s.classGroup === classFilter);
+    if (!rangeRows) return base;
+    return base.map((st) => {
+      const stRows = rangeRows.filter((r) => r.student_id === st.id);
+      if (stRows.length === 0) return st;
+      const presentDays = stRows.filter((r) => r.presence === 'Check-In').length;
+      const lateCountMonth = stRows.filter((r) => r.status === 'Late Check-in').length;
+      return { ...st, presentDays, lateCountMonth };
+    });
+  }, [students, classFilter, rangeRows]);
 
   const scopedLeaves = useMemo(
     () =>

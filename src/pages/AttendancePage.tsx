@@ -12,12 +12,12 @@ import {
   Pencil,
   PhoneCall,
   Plus,
-  ScanLine,
   Search,
   UserCheck,
   X,
 } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import { fetchAttendanceForDate } from '@/services/attendanceService';
 import { AvgCheckInChart } from '@/components/charts/AvgCheckInChart';
 import { OnTimeSparkline } from '@/components/charts/OnTimeSparkline';
 import { AttendanceInsightCard } from '@/components/charts/AttendanceInsightCard';
@@ -64,11 +64,7 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import {
-  computeSchoolSnapshot,
-  formatMinutesAsClock,
-  parseClockMinutes,
-} from '@/lib/attendanceMetrics';
+import { computeSchoolSnapshot } from '@/lib/attendanceMetrics';
 import { cn } from '@/lib/utils';
 import { AttendanceStatus, ClassGroup, Student } from '@/types/attendance';
 
@@ -93,73 +89,6 @@ const QUICK_ROLL_CALL: Array<{ status: AttendanceStatus; short: string }> = [
   { status: 'Alpha', short: 'Alpha' },
 ];
 
-function buildHistoricalStudentsForDate(
-  students: Student[],
-  targetDate: Date,
-  todayRef: Date,
-  cutoffMin: number
-): Student[] {
-  const dayStart = startOfDay(targetDate);
-  const todayStart = startOfDay(todayRef);
-  if (isAfter(dayStart, todayStart)) return [];
-  if (isSameDay(dayStart, todayStart)) return students;
-
-  const dateTag = format(dayStart, 'MMM dd');
-  const daySeed = dayStart.getDate() + dayStart.getMonth() * 31;
-
-  return students.map((st, idx) => {
-    // Match Mobile history consistency for Maria Moore (STD2026101)
-    if (st.studentCode === 'STD2026101') {
-      const isLatePast = idx === 0 && dayStart.getDate() % 4 === 0;
-      const clockLabel = isLatePast ? '07:12 AM' : '06:45 AM';
-      const mins = parseClockMinutes(clockLabel) ?? 405;
-      const isLate = mins > cutoffMin;
-      return {
-        ...st,
-        presence: 'Check-In',
-        checkInTime: clockLabel,
-        status: isLate ? 'Late Check-in' : 'Punctual',
-        notes: isLate
-          ? `Arrived ${mins - cutoffMin} mins late on ${dateTag} · Main Gate QR A1`
-          : `Verified QR check-in on ${dateTag} · Main Gate QR A1`,
-      };
-    }
-
-    const hash = (daySeed * 7 + idx * 13) % 19;
-    const isAbsentDay =
-      st.accountStatus === 'Suspended' || hash === 0 || (st.lateCountMonth >= 2 && hash === 5);
-
-    if (isAbsentDay) {
-      return {
-        ...st,
-        presence: 'Absent',
-        checkInTime: '—',
-        status: st.accountStatus === 'Suspended' ? 'Alpha' : 'Excused',
-        notes:
-          st.accountStatus === 'Suspended'
-            ? `Did not check in (${dateTag}) · Suspended account`
-            : `Excused absence recorded on ${dateTag}`,
-      };
-    }
-
-    const baseMins = parseClockMinutes(st.checkInTime) ?? 415;
-    const shift = ((daySeed + idx * 3) % 27) - 10;
-    const historicalMins = Math.max(6 * 60 + 25, Math.min(8 * 60 + 15, baseMins + shift));
-    const clockLabel = formatMinutesAsClock(historicalMins);
-    const isLate = historicalMins > cutoffMin;
-
-    return {
-      ...st,
-      presence: 'Check-In',
-      checkInTime: clockLabel,
-      status: isLate ? 'Late Check-in' : 'Punctual',
-      notes: isLate
-        ? `Arrived ${historicalMins - cutoffMin} mins late on ${dateTag} · ${st.lastStation}`
-        : `Verified QR check-in on ${dateTag} · ${st.lastStation}`,
-    };
-  });
-}
-
 export const AttendancePage: React.FC = () => {
   const {
     students,
@@ -171,7 +100,6 @@ export const AttendancePage: React.FC = () => {
     setAddStudentModalOpen,
     openAddLeaveModal,
     setSelectedStudentId,
-    simulateQrScan,
     markStudentAttendance,
     bulkMarkAttendance,
     notifyGuardian,
@@ -199,15 +127,13 @@ export const AttendancePage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'All' | AttendanceStatus>('All');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
+  const [historicalStudents, setHistoricalStudents] = useState<Student[] | null>(null);
 
   useEffect(() => {
     if (classFilter !== 'All' && !classes.some((c) => c.name === classFilter)) {
       setClassFilter('All');
     }
   }, [classes, classFilter]);
-
-  const firstOnlineStation = stations.find((s) => s.status === 'Online') ?? stations[0];
-  const cutoffMin = bellSchedule.startTimeMin + bellSchedule.graceMinutes;
 
   const snapshot = useMemo(
     () =>
@@ -253,21 +179,38 @@ export const AttendancePage: React.FC = () => {
     setSelectedDate(todayDate);
   };
 
-  const scopedDateStudents = useMemo(() => {
-    if (pickerMode === 'single') {
-      return buildHistoricalStudentsForDate(
-        students,
-        selectedDate ?? todayDate,
-        todayDate,
-        cutoffMin
-      );
+  useEffect(() => {
+    if (isViewingToday) {
+      setHistoricalStudents(null);
+      return;
     }
-    const start = dateRange?.from ? startOfDay(dateRange.from) : todayDate;
-    const end = dateRange?.to ? startOfDay(dateRange.to) : start;
-    if (isAfter(start, todayDate)) return [];
-    const effectiveEnd = isAfter(end, todayDate) ? todayDate : end;
-    return buildHistoricalStudentsForDate(students, effectiveEnd, todayDate, cutoffMin);
-  }, [students, pickerMode, selectedDate, dateRange, todayDate, cutoffMin]);
+    const target =
+      pickerMode === 'single'
+        ? selectedDate ?? todayDate
+        : dateRange?.to ?? dateRange?.from ?? todayDate;
+
+    if (isAfter(startOfDay(target), todayDate)) {
+      setHistoricalStudents([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetchAttendanceForDate(format(target, 'yyyy-MM-dd'), students)
+      .then((rows) => {
+        if (!cancelled) setHistoricalStudents(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setHistoricalStudents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewingToday, pickerMode, selectedDate, dateRange, todayDate, students]);
+
+  const scopedDateStudents = useMemo(() => {
+    if (isViewingToday) return students;
+    return historicalStudents ?? students;
+  }, [isViewingToday, historicalStudents, students]);
 
   const filteredStudents = useMemo(() => {
     const q = (searchQuery || globalSearch).trim().toLowerCase();
@@ -676,22 +619,6 @@ export const AttendancePage: React.FC = () => {
                           </p>
                         </div>
                       </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label={`Simulate QR scan for ${st.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          simulateQrScan({
-                            studentCode: st.studentCode,
-                            stationId: firstOnlineStation.id,
-                          });
-                        }}
-                        className="h-8 w-8 shrink-0 text-[#2D73DB]"
-                      >
-                        <ScanLine className="size-4" />
-                      </Button>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 border-t border-[#E6EAF0] pt-2.5">
@@ -951,18 +878,6 @@ export const AttendancePage: React.FC = () => {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" sideOffset={4} className="w-52">
                               <DropdownMenuGroup>
-                                <DropdownMenuItem
-                                  onSelect={() =>
-                                    simulateQrScan({
-                                      studentCode: st.studentCode,
-                                      stationId: firstOnlineStation.id,
-                                    })
-                                  }
-                                  className="text-primary focus:bg-accent focus:text-accent-foreground"
-                                >
-                                  <ScanLine />
-                                  Simulate QR Scan
-                                </DropdownMenuItem>
                                 {isViewingToday && (
                                   <>
                                     <DropdownMenuItem

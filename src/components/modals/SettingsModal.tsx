@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Check,
   Plus,
-  RotateCcw,
   Trash2,
   TvMinimalPlay,
   UserPlus,
@@ -47,38 +46,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const {
     staff,
     activeStaff,
-    setActiveStaffId,
     addStaff,
     removeStaff,
     bellSchedule,
     setManageClassesModalOpen,
     setKioskOpen,
-    resetDemoData,
   } = useAttendance();
 
   const [addingStaff, setAddingStaff] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState<StaffRole>('Coordinator');
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleCreateStaff = (e: React.FormEvent) => {
+  const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
     const cleanEmail = email.trim();
+    const cleanPassword = password.trim();
     if (!cleanName || !cleanEmail) {
       setErrorMsg('Please enter both name and email.');
       return;
     }
+    if (cleanPassword.length < 6) {
+      setErrorMsg('Password must be at least 6 characters.');
+      return;
+    }
 
-    const created = addStaff({ name: cleanName, email: cleanEmail, role });
-    if (!created) return;
-
-    setName('');
-    setEmail('');
-    setRole('Coordinator');
+    setSubmitting(true);
     setErrorMsg(null);
-    setAddingStaff(false);
+    try {
+      const created = await addStaff({
+        name: cleanName,
+        email: cleanEmail,
+        role,
+        password: cleanPassword,
+      });
+      if (!created) return;
+
+      setName('');
+      setEmail('');
+      setPassword('');
+      setRole('Coordinator');
+      setAddingStaff(false);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -96,7 +111,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-5">
-        {/* Staff Directory & New Staff Creator */}
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -104,7 +118,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Staff Accounts
               </h3>
               <p className="text-[11.5px] text-muted-foreground">
-                Switch active operator or add a new staff member.
+                Provision or remove staff accounts in Supabase Auth.
               </p>
             </div>
             <Button
@@ -159,16 +173,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  School Email
-                </label>
-                <Input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="clara.lin@school.edu"
-                />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">
+                    School Email
+                  </label>
+                  <Input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="clara.lin@school.edu"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-muted-foreground">
+                    Initial Password
+                  </label>
+                  <Input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min 6 characters"
+                  />
+                </div>
               </div>
 
               {errorMsg && (
@@ -176,9 +203,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
 
               <div className="flex justify-end">
-                <Button type="submit" size="sm">
+                <Button type="submit" size="sm" disabled={submitting}>
                   <Plus className="size-3.5" />
-                  Create Staff
+                  {submitting ? 'Creating...' : 'Create Staff'}
                 </Button>
               </div>
             </form>
@@ -195,14 +222,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       'flex items-center justify-between gap-2.5 rounded-[14px] border px-3 py-2 transition-colors',
                       isActive
                         ? 'border-primary/35 bg-[#EFF6FF]/65'
-                        : 'border-border bg-card hover:bg-secondary/50'
+                        : 'border-border bg-card'
                     )}
                   >
-                    <button
-                      type="button"
-                      onClick={() => setActiveStaffId(member.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                    >
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                       <PortraitAvatar
                         seed={member.portraitSeed}
                         name={member.name}
@@ -222,13 +245,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           {member.email}
                         </p>
                       </div>
-                    </button>
+                    </div>
 
                     <div className="flex shrink-0 items-center gap-1">
                       {isActive ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-primary shadow-2xs">
                           <Check className="size-3" />
-                          Active
+                          Signed In
                         </span>
                       ) : (
                         <Button
@@ -252,7 +275,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <Separator />
 
-        {/* Workspace Controls */}
         <section className="space-y-2.5">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex items-center justify-between rounded-[14px] border border-border bg-secondary/40 px-3.5 py-2.5 text-[12.5px]">
@@ -295,19 +317,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Launch QR Kiosk Display
             </Button>
           </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full justify-start border-[#FECACA] text-destructive hover:bg-[#FEF2F2] hover:text-destructive"
-            onClick={() => {
-              onOpenChange(false);
-              resetDemoData();
-            }}
-          >
-            <RotateCcw className="size-4" />
-            Reset Demo Data
-          </Button>
         </section>
       </div>
     </DialogShell>

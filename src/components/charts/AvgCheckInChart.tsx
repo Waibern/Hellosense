@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDownToLine, BellRing, ChevronDown } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
-import { MONTHLY_TRENDS_30D, MONTHLY_TRENDS_6M } from '@/data/seedData';
+import { computeMonthlyCheckInTrends } from '@/lib/supabaseMappers';
 import { formatAlphaCutoffLabel, formatBellCutoffLabel } from '@/lib/attendanceMetrics';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
@@ -57,7 +57,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
   checkedInLabel,
   className,
 }) => {
-  const { bellSchedule, updateBellSchedule } = useAttendance();
+  const { bellSchedule, updateBellSchedule, historyRows } = useAttendance();
   const [range, setRange] = useState<'6m' | '30d'>('6m');
   const [policyOpen, setPolicyOpen] = useState(false);
   const [draftStartMin, setDraftStartMin] = useState<number>(bellSchedule.startTimeMin);
@@ -67,11 +67,14 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
   );
   const [recalcToday, setRecalcToday] = useState(true);
 
-  const data = range === '6m' ? MONTHLY_TRENDS_6M : MONTHLY_TRENDS_30D;
-  const defaultIdx = range === '6m' ? 4 : 3;
+  const data = useMemo(
+    () => computeMonthlyCheckInTrends(historyRows, range),
+    [historyRows, range]
+  );
+  const defaultIdx = Math.max(0, data.length - 1);
   const [activeIndex, setActiveIndex] = useState<number>(defaultIdx);
 
-  const safeIdx = Math.min(activeIndex, data.length - 1);
+  const safeIdx = data.length > 0 ? Math.min(activeIndex, data.length - 1) : 0;
   const [inTime, inPeriod] = avgCheckInLabel.split(' ');
   const cutoffLabel = formatBellCutoffLabel(bellSchedule);
   const alphaCutoffLabel = formatAlphaCutoffLabel(bellSchedule);
@@ -84,6 +87,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
   const padBottom = 26;
 
   const coords = useMemo(() => {
+    if (data.length === 0) return [];
     const minVal = Math.min(...data.map((d) => d.avgCheckInMin)) - 12;
     const maxVal = Math.max(...data.map((d) => d.avgCheckInMin)) + 14;
     const plotW = svgWidth - padLeft - padRight;
@@ -341,6 +345,11 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
         </div>
 
         <div className="sm:col-span-7">
+          {coords.length === 0 ? (
+            <div className="flex h-[148px] items-center justify-center rounded-[14px] border border-dashed border-border text-[12px] text-muted-foreground">
+              No check-in trend history recorded yet
+            </div>
+          ) : (
           <div className="relative w-full">
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
@@ -449,6 +458,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
               )}
             </svg>
           </div>
+          )}
         </div>
         </div>
       </CardContent>

@@ -22,10 +22,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-const SAMPLE_CSV = `Clara Jensen, Grade 12 · Science, clara.jensen@school.edu, Sarah Jensen, (555) 210-3344
-Noah Takahashi, Grade 11 · Science, noah.t@school.edu, Kenji Takahashi, (555) 614-9021
-Aria Morales, Grade 11 · Arts, aria.morales@school.edu, Rosa Morales, (555) 774-1830`;
-
 export const ImportStudentsModal: React.FC = () => {
   const {
     importStudentsModalOpen,
@@ -34,7 +30,8 @@ export const ImportStudentsModal: React.FC = () => {
     importStudentsBatch,
   } = useAttendance();
 
-  const [rawText, setRawText] = useState(SAMPLE_CSV);
+  const [rawText, setRawText] = useState('');
+  const [importing, setImporting] = useState(false);
   const [defaultClass, setDefaultClass] = useState<string>(
     classes[0]?.name ?? 'Grade 12 · Science'
   );
@@ -94,10 +91,16 @@ export const ImportStudentsModal: React.FC = () => {
     reader.readAsText(file);
   };
 
-  const handleImport = () => {
-    const count = importStudentsBatch(parsedRows);
-    if (count > 0) {
-      setImportStudentsModalOpen(false);
+  const handleImport = async () => {
+    setImporting(true);
+    try {
+      const count = await importStudentsBatch(parsedRows);
+      if (count > 0) {
+        setRawText('');
+        setImportStudentsModalOpen(false);
+      }
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -196,8 +199,14 @@ export const ImportStudentsModal: React.FC = () => {
           >
             Cancel
           </Button>
-          <Button type="button" onClick={handleImport} disabled={parsedRows.length === 0}>
-            Import {parsedRows.length} Student{parsedRows.length === 1 ? '' : 's'}
+          <Button
+            type="button"
+            onClick={handleImport}
+            disabled={parsedRows.length === 0 || importing}
+          >
+            {importing
+              ? 'Importing...'
+              : `Import ${parsedRows.length} Student${parsedRows.length === 1 ? '' : 's'}`}
           </Button>
         </div>
       </FieldGroup>

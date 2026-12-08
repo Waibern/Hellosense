@@ -9,7 +9,6 @@ import {
   Pencil,
   PhoneCall,
   Plus,
-  ScanLine,
   Search,
   ShieldBan,
   ShieldCheck,
@@ -86,7 +85,6 @@ export const EmployeesPage: React.FC = () => {
     bulkUpdateStudents,
     bulkMarkAttendance,
     notifyGuardian,
-    simulateQrScan,
   } = useAttendance();
 
   const [groupFilter, setGroupFilter] = useState<'All' | ClassGroup>('All');
@@ -105,8 +103,6 @@ export const EmployeesPage: React.FC = () => {
   useEffect(() => {
     setSelectedIds((prev) => prev.filter((id) => students.some((s) => s.id === id)));
   }, [students]);
-
-  const firstOnlineStation = stations.find((s) => s.status === 'Online') ?? stations[0];
 
   const filtered = useMemo(() => {
     const q = (studentQuery || globalSearch).trim().toLowerCase();
@@ -217,12 +213,6 @@ export const EmployeesPage: React.FC = () => {
             students={students}
             onRestoreStudent={(id) =>
               updateStudent(id, { accountStatus: 'Active' })
-            }
-            onQuickCheckIn={(studentCode) =>
-              simulateQrScan({
-                studentCode,
-                stationId: firstOnlineStation.id,
-              })
             }
             onInspectStudent={(id) => setSelectedStudentId(id)}
             onAddStudent={() => setAddStudentModalOpen(true)}
@@ -577,17 +567,6 @@ export const EmployeesPage: React.FC = () => {
                               >
                                 <KeyRound />
                                 Set Mobile Password
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onSelect={() =>
-                                  simulateQrScan({
-                                    studentCode: st.studentCode,
-                                    stationId: firstOnlineStation.id,
-                                  })
-                                }
-                              >
-                                <ScanLine />
-                                Simulate Gate Scan
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 onSelect={() => notifyGuardian(st.id)}

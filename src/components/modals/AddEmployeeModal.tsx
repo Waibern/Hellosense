@@ -23,6 +23,8 @@ export const AddEmployeeModal: React.FC = () => {
   const [classGroup, setClassGroup] = useState<string>(classes[0]?.name ?? 'Grade 12 · Science');
   const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -31,29 +33,41 @@ export const AddEmployeeModal: React.FC = () => {
     }
   }, [classes, classGroup]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Please enter student full name.');
       return;
     }
+    if (password.trim() && password.trim().length < 6) {
+      setError('Initial password must be at least 6 characters (or leave blank to auto-generate).');
+      return;
+    }
 
-    addStudent({
-      name,
-      homeroom: classGroup,
-      classGroup,
-      email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@school.edu`,
-      allowedZones: ['Main Gate'],
-      guardianName: guardianName.trim() || undefined,
-      guardianPhone: guardianPhone.trim() || undefined,
-    });
-
-    setName('');
-    setEmail('');
-    setGuardianName('');
-    setGuardianPhone('');
+    setSubmitting(true);
     setError('');
-    setAddStudentModalOpen(false);
+    try {
+      const created = await addStudent({
+        name,
+        homeroom: classGroup,
+        classGroup,
+        email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@school.edu`,
+        allowedZones: ['Main Gate'],
+        guardianName: guardianName.trim() || undefined,
+        guardianPhone: guardianPhone.trim() || undefined,
+        password: password.trim() || undefined,
+      });
+      if (!created) return;
+
+      setName('');
+      setEmail('');
+      setGuardianName('');
+      setGuardianPhone('');
+      setPassword('');
+      setAddStudentModalOpen(false);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -139,6 +153,17 @@ export const AddEmployeeModal: React.FC = () => {
                 placeholder="(555) 210-3344"
               />
             </Field>
+
+            <Field className="sm:col-span-2">
+              <FieldLabel htmlFor="std-password">Initial Mobile Password (Optional)</FieldLabel>
+              <Input
+                id="std-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Leave blank to auto-generate a temporary password"
+              />
+            </Field>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
@@ -149,7 +174,9 @@ export const AddEmployeeModal: React.FC = () => {
             >
               Cancel
             </Button>
-            <Button type="submit">Save Student</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? 'Provisioning...' : 'Save Student'}
+            </Button>
           </div>
         </FieldGroup>
       </form>

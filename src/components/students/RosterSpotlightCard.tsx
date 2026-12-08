@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CheckCircle2, Plus, ScanLine, ShieldCheck, Sparkles } from 'lucide-react';
+import { CheckCircle2, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,6 @@ import { Student } from '@/types/attendance';
 interface RosterSpotlightCardProps {
   students: Student[];
   onRestoreStudent: (studentId: string) => void;
-  onQuickCheckIn: (studentCode: string) => void;
   onInspectStudent: (studentId: string) => void;
   onAddStudent: () => void;
 }
@@ -18,7 +17,6 @@ interface RosterSpotlightCardProps {
 export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
   students,
   onRestoreStudent,
-  onQuickCheckIn,
   onInspectStudent,
   onAddStudent,
 }) => {
@@ -139,17 +137,6 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
                         >
                           <ShieldCheck className="h-3 w-3" />
                           Restore Pass
-                        </Button>
-                      ) : isAbsent ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => onQuickCheckIn(st.studentCode)}
-                          className="h-7 flex-1 gap-1 bg-[#2D73DB] px-2 text-[11px] font-semibold text-white hover:bg-[#1D4ED8] hover:text-white active:scale-[0.97]"
-                        >
-                          <ScanLine className="h-3 w-3" />
-                          Check In
                         </Button>
                       ) : (
                         <Button

@@ -37,9 +37,9 @@ export const ManageClassesModal: React.FC = () => {
   const [deletingClass, setDeletingClass] = useState<SchoolClass | null>(null);
   const [reassignTarget, setReassignTarget] = useState<string>('');
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const created = addClass({
+    const created = await addClass({
       name: newName,
       homeroomTeacher: newTeacher,
       room: newRoom,
@@ -59,8 +59,8 @@ export const ManageClassesModal: React.FC = () => {
     setEditRoom(cls.room);
   };
 
-  const saveEdit = (classId: string) => {
-    const ok = updateClass(classId, {
+  const saveEdit = async (classId: string) => {
+    const ok = await updateClass(classId, {
       name: editName,
       homeroomTeacher: editTeacher,
       room: editRoom,
@@ -75,9 +75,9 @@ export const ManageClassesModal: React.FC = () => {
     setReassignTarget(other?.name ?? '');
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deletingClass) return;
-    const ok = deleteClass(deletingClass.id, reassignTarget || undefined);
+    const ok = await deleteClass(deletingClass.id, reassignTarget || undefined);
     if (ok) {
       setDeletingClass(null);
       setReassignTarget('');

@@ -10,7 +10,6 @@ import {
   PhoneCall,
   Plus,
   QrCode,
-  ScanLine,
   ShieldBan,
   ShieldCheck,
   Trash2,
@@ -73,7 +72,6 @@ export const EmployeeDetailModal: React.FC = () => {
     classes,
     events,
     leaveRequests,
-    stations,
     updateStudent,
     deleteStudent,
     markStudentAttendance,
@@ -81,7 +79,6 @@ export const EmployeeDetailModal: React.FC = () => {
     openAddLeaveModal,
     setStudentPassword,
     updateLeaveStatus,
-    simulateQrScan,
   } = useAttendance();
 
   const student = students.find((s) => s.id === selectedStudentId) ?? null;
@@ -122,7 +119,6 @@ export const EmployeeDetailModal: React.FC = () => {
 
   const studentEvents = events.filter((ev) => ev.studentId === student.id).slice(0, 8);
   const studentLeaves = leaveRequests.filter((lv) => lv.studentId === student.id);
-  const mainGate = stations[0];
   const attendancePct = Math.min(100, Math.round((student.presentDays / 10) * 100));
 
   const handleSaveAccount = (e: React.FormEvent) => {
@@ -138,9 +134,9 @@ export const EmployeeDetailModal: React.FC = () => {
     });
   };
 
-  const handleSetPassword = (e: React.FormEvent) => {
+  const handleSetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = setStudentPassword(student.id, newPassword);
+    const ok = await setStudentPassword(student.id, newPassword);
     if (ok) {
       setPasswordSaved(true);
       setNewPassword('');
@@ -368,20 +364,6 @@ export const EmployeeDetailModal: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button
                   className="flex-1"
-                  onClick={() =>
-                    mainGate &&
-                    simulateQrScan({
-                      studentCode: student.studentCode,
-                      stationId: mainGate.id,
-                      scanMethod: 'Mobile App',
-                    })
-                  }
-                >
-                  <ScanLine data-icon="inline-start" />
-                  Simulate Gate Scan
-                </Button>
-
-                <Button
                   variant="outline"
                   onClick={() =>
                     updateStudent(student.id, {
@@ -565,7 +547,7 @@ export const EmployeeDetailModal: React.FC = () => {
                       </EmptyMedia>
                       <EmptyTitle>No gate scans recorded today</EmptyTitle>
                       <EmptyDescription>
-                        Use Simulate Gate Scan in Overview to test a check-in.
+                        QR check-ins from the student mobile app will appear here in real time.
                       </EmptyDescription>
                     </EmptyHeader>
                   </Empty>

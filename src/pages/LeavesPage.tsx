@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAttendance } from '@/context/AttendanceContext';
+import { getSignedLeaveAttachmentUrl } from '@/services/attendanceService';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -825,14 +826,22 @@ export const LeavesPage: React.FC = () => {
                         </span>
                       </div>
                       {inspectingLeave.attachmentUrl && (
-                        <a
-                          href={inspectingLeave.attachmentUrl}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const signed = await getSignedLeaveAttachmentUrl(
+                              inspectingLeave.attachmentUrl
+                            );
+                            if (signed) {
+                              window.open(signed, '_blank', 'noopener,noreferrer');
+                            } else {
+                              toast.error('Unable to open proof attachment');
+                            }
+                          }}
                           className="shrink-0 text-[11.5px] font-semibold text-[#2D73DB] hover:underline"
                         >
                           View Proof
-                        </a>
+                        </button>
                       )}
                     </div>
                   )}

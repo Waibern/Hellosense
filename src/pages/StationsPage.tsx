@@ -9,7 +9,6 @@ import {
   Power,
   QrCode,
   RefreshCw,
-  ScanLine,
   Settings2,
   ShieldAlert,
 } from 'lucide-react';
@@ -61,19 +60,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { QrStation } from '@/types/attendance';
-import { buildStationQrPayload, cn, generateRandomQrToken } from '@/lib/utils';
-
-const THROUGHPUT_SERIES = [
-  { hour: '6a', scans: 42 },
-  { hour: '7a', scans: 148 },
-  { hour: '8a', scans: 36 },
-  { hour: '12p', scans: 28 },
-  { hour: '2p', scans: 54 },
-  { hour: '3p', scans: 122 },
-  { hour: '5p', scans: 18 },
-];
-
-const LATENCY_SPARK = [31, 29, 34, 38, 32, 35, 32];
+import { mintGateQrPayload } from '@/services/kioskService';
+import { computeGateThroughputSeries } from '@/lib/supabaseMappers';
+import { cn } from '@/lib/utils';
 
 const MODE_ORDER: QrStation['directionMode'][] = ['Entry Gate'];
 
@@ -94,18 +83,15 @@ export const StationsPage: React.FC = () => {
     setStationMode,
     setStationQrMode,
     setStationRefreshInterval,
-    simulateQrScan,
     setSelectedStudentId,
   } = useAttendance();
 
   const gate = stations[0];
 
-  const [selectedStudentCode, setSelectedStudentCode] = useState<string>(
-    students[0]?.studentCode ?? 'STD2026101'
-  );
   const [activeChartIdx, setActiveChartIdx] = useState<number>(1);
-  const [nonce, setNonce] = useState<string>(() => generateRandomQrToken('HS'));
-  const [issuedAtMs, setIssuedAtMs] = useState<number>(() => Date.now());
+  const [nonce, setNonce] = useState<string>('HS-LOADING');
+  const [gateQrPayload, setGateQrPayload] = useState<string>('');
+  const [mintError, setMintError] = useState<string | null>(null);
   const intervalTotal = gate?.refreshIntervalSec || 5;
   const [secondsLeft, setSecondsLeft] = useState<number>(intervalTotal);
   const [fullscreenQr, setFullscreenQr] = useState(false);
@@ -116,6 +102,10 @@ export const StationsPage: React.FC = () => {
   const stationEvents = useMemo(
     () => events.filter((e) => e.stationId === gate?.id),
     [events, gate?.id]
+  );
+  const throughputSeries = useMemo(
+    () => computeGateThroughputSeries(stationEvents),
+    [stationEvents]
   );
   const deniedCount = stationEvents.filter((e) => e.result !== 'Granted').length;
   const progressPct = Math.max(4, Math.round((secondsLeft / intervalTotal) * 100));
@@ -159,46 +149,43 @@ export const StationsPage: React.FC = () => {
     };
   }, []);
 
+  const refreshSignedQr = useCallback(async () => {
+    if (!isOnline) return;
+    try {
+      const signed = await mintGateQrPayload();
+      setNonce(signed.token);
+      setGateQrPayload(JSON.stringify(signed));
+      setMintError(null);
+    } catch (err) {
+      setMintError(err instanceof Error ? err.message : 'Unable to sign gate QR');
+    }
+  }, [isOnline]);
+
   useEffect(() => {
     setSecondsLeft(intervalTotal);
-    setNonce(generateRandomQrToken('HS'));
-    setIssuedAtMs(Date.now());
-  }, [intervalTotal, gate?.qrMode]);
+    refreshSignedQr();
+  }, [intervalTotal, gate?.qrMode, isOnline, refreshSignedQr]);
 
   useEffect(() => {
     if (!isOnline || !isDynamic) return;
     const id = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
-          setNonce(generateRandomQrToken('HS'));
-          setIssuedAtMs(Date.now());
+          refreshSignedQr();
           return intervalTotal;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [isOnline, isDynamic, intervalTotal]);
-
-  const gateQrPayload = useMemo(
-    () =>
-      buildStationQrPayload(
-        gate?.id ?? 'st-a1',
-        nonce,
-        new Date(issuedAtMs + intervalTotal * 1000).toISOString(),
-        gate?.name ?? 'Main Gate QR A1',
-        'MAIN-A1'
-      ),
-    [gate?.id, gate?.name, nonce, issuedAtMs, intervalTotal]
-  );
+  }, [isOnline, isDynamic, intervalTotal, refreshSignedQr]);
 
   const rotateNow = () => {
-    setNonce(generateRandomQrToken('HS'));
-    setIssuedAtMs(Date.now());
+    refreshSignedQr();
     setSecondsLeft(intervalTotal);
   };
 
-  const maxChartScans = Math.max(...THROUGHPUT_SERIES.map((d) => d.scans), 1);
+  const maxChartScans = Math.max(...throughputSeries.map((d) => d.scans), 1);
 
   if (!gate) return null;
 
@@ -241,7 +228,7 @@ export const StationsPage: React.FC = () => {
             </div>
 
             <div className="flex h-[126px] items-end gap-2 sm:col-span-7">
-              {THROUGHPUT_SERIES.map((pt, idx) => {
+              {throughputSeries.map((pt, idx) => {
                 const heightPct = Math.max(16, Math.round((pt.scans / maxChartScans) * 100));
                 const active = idx === activeChartIdx;
                 return (
@@ -302,17 +289,11 @@ export const StationsPage: React.FC = () => {
           </CardHeader>
 
           <CardContent>
-            <div className="flex h-[64px] items-end gap-1.5">
-              {LATENCY_SPARK.map((val, i) => (
-                <div
-                  key={i}
-                  className={cn(
-                    'flex-1 rounded-t-[6px]',
-                    i === LATENCY_SPARK.length - 1 ? 'bg-[#2D73DB]' : 'bg-[#DBEAFE]'
-                  )}
-                  style={{ height: `${Math.round((val / 45) * 100)}%` }}
-                />
-              ))}
+            <div className="flex items-center justify-between text-[12px] text-[#64748B]">
+              <span>HMAC Signing</span>
+              <span className="font-medium text-[#0F172A]">
+                {mintError ? 'Error' : isOnline ? `Active (${nonce})` : 'Paused'}
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -378,7 +359,7 @@ export const StationsPage: React.FC = () => {
                   aria-label="Open fullscreen centered QR code"
                   className="group relative flex flex-col items-center justify-center rounded-[24px] border border-[#E6EAF0] bg-[#F8FAFC] p-6 shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#93C5FD] hover:shadow-[0_14px_32px_rgba(45,115,219,0.14)] active:scale-[0.98]"
                 >
-                  {isOnline ? (
+                  {isOnline && gateQrPayload ? (
                     <QRCodeSVG
                       value={gateQrPayload}
                       size={208}
@@ -390,8 +371,12 @@ export const StationsPage: React.FC = () => {
                   ) : (
                     <div className="flex h-[208px] w-[208px] flex-col items-center justify-center rounded-[12px] bg-white text-[#64748B]">
                       <Power className="mb-2 h-8 w-8 text-[#D13B38]" />
-                      <span className="text-[13px] font-semibold text-[#0F172A]">Gate Paused</span>
-                      <span className="mt-0.5 text-[11px]">Click to view screen</span>
+                      <span className="text-[13px] font-semibold text-[#0F172A]">
+                        {mintError ? 'QR Signing Unavailable' : isOnline ? 'Minting Signed QR...' : 'Gate Paused'}
+                      </span>
+                      <span className="mt-0.5 text-[11px]">
+                        {mintError || 'Click to view screen'}
+                      </span>
                     </div>
                   )}
 
@@ -721,38 +706,6 @@ export const StationsPage: React.FC = () => {
                 </div>
               </div>
 
-              <Separator />
-
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="flex-1">
-                  <Select value={selectedStudentCode} onValueChange={setSelectedStudentCode}>
-                    <SelectTrigger aria-label="Choose student to test">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {students.map((st) => (
-                          <SelectItem key={st.id} value={st.studentCode}>
-                            {st.name} · {st.classGroup}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button
-                  onClick={() =>
-                    simulateQrScan({
-                      studentCode: selectedStudentCode,
-                      stationId: gate.id,
-                      scanMethod: 'Mobile App',
-                    })
-                  }
-                >
-                  <ScanLine className="size-4" />
-                  Test Student Scan
-                </Button>
-              </div>
             </CardContent>
           </Card>
         </div>
@@ -797,7 +750,7 @@ export const StationsPage: React.FC = () => {
 
             {/* Center: Bare QR Code + Instruction */}
             <main className="flex flex-1 flex-col items-center justify-center gap-5 py-4 text-center">
-              {isOnline ? (
+              {isOnline && gateQrPayload ? (
                 <div className="rounded-[24px] border border-[#E6EAF0] bg-white p-6 shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
                   <QRCodeSVG
                     value={gateQrPayload}

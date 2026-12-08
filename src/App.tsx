@@ -10,7 +10,6 @@ import { EmployeesPage } from '@/pages/EmployeesPage';
 import { StationsPage } from '@/pages/StationsPage';
 import { AttendanceRecapPage } from '@/pages/AttendanceRecapPage';
 import { LeavesPage } from '@/pages/LeavesPage';
-import { QrScanModal } from '@/components/modals/QrScanModal';
 import { AddEmployeeModal } from '@/components/modals/AddEmployeeModal';
 import { ManageClassesModal } from '@/components/modals/ManageClassesModal';
 import { ImportStudentsModal } from '@/components/modals/ImportStudentsModal';
@@ -60,7 +59,6 @@ const PageRouter: React.FC = () => {
         </AnimatePresence>
       </main>
 
-      <QrScanModal />
       <AddEmployeeModal />
       <ManageClassesModal />
       <ImportStudentsModal />
@@ -73,7 +71,15 @@ const PageRouter: React.FC = () => {
 };
 
 const AppShell: React.FC = () => {
-  const { isAuthenticated } = useAttendance();
+  const { isAuthenticated, authLoading } = useAttendance();
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground">
+        Connecting to HelloSense...
+      </div>
+    );
+  }
 
   return (
     <AnimatePresence mode="wait">

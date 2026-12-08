@@ -9,7 +9,6 @@ import {
   LogOut,
   Menu,
   QrCode,
-  ScanLine,
   Search,
   Settings,
   ShieldAlert,
@@ -65,7 +64,6 @@ export const TopNav: React.FC = () => {
     setActivePage,
     globalSearch,
     setGlobalSearch,
-    setScanModalOpen,
     setKioskOpen,
     activeStaff,
     logoutStaff,
@@ -184,15 +182,15 @@ export const TopNav: React.FC = () => {
               )}
             </InputGroup>
 
-            {/* Quick QR Scan Simulator Button */}
+            {/* Live Gate QR Kiosk Trigger */}
             <button
               type="button"
-              onClick={() => setScanModalOpen(true)}
-              title="Simulate QR Check-In Scan"
-              aria-label="Simulate QR Check-In Scan"
+              onClick={() => setKioskOpen(true)}
+              title="Open School Gate QR Display"
+              aria-label="Open School Gate QR Display"
               className="apple-press relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] hover:border-primary/45 hover:text-primary"
             >
-              <ScanLine className="size-[18px]" />
+              <QrCode className="size-[18px]" />
               <span className="absolute top-2 right-2 size-1.5 rounded-full bg-[#0D8A5A]" />
             </button>
 
@@ -420,19 +418,9 @@ export const TopNav: React.FC = () => {
                   </nav>
                 </div>
 
-                {/* Drawer Quick QR Actions */}
+                {/* Drawer Gate Display Action */}
                 <div className="flex flex-col gap-2 pt-4">
                   <Separator className="mb-2" />
-                  <Button
-                    className="min-h-[44px] w-full"
-                    onClick={() => {
-                      setMobileSheetOpen(false);
-                      setScanModalOpen(true);
-                    }}
-                  >
-                    <ScanLine data-icon="inline-start" />
-                    Simulate QR Scan
-                  </Button>
                   <Button
                     variant="outline"
                     className="min-h-[44px] w-full"

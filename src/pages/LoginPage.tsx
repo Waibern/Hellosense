@@ -3,7 +3,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   CheckCircle2,
-  CreditCard,
   Eye,
   EyeOff,
   Mail,
@@ -22,8 +21,6 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
-import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
-import { Separator } from '@/components/ui/separator';
 
 const HERO_HEADLINES: string[][] = [
   ['Empowering', 'smarter', 'school', 'attendance'],
@@ -50,20 +47,21 @@ const HelloSenseLogoMark: React.FC<{ className?: string }> = ({ className = 'siz
 );
 
 export const LoginPage: React.FC = () => {
-  const { loginStaff, staff } = useAttendance();
+  const { loginStaff, sendPasswordReset } = useAttendance();
   const reducedMotion = Boolean(useReducedMotion());
 
-  const [email, setEmail] = useState(staff[0]?.email ?? 'admin@school.edu');
-  const [password, setPassword] = useState('hellosense123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [resetEmail, setResetEmail] = useState(staff[0]?.email ?? 'admin@school.edu');
+  const [resetEmail, setResetEmail] = useState('');
   const [resetSent, setResetSent] = useState(false);
+  const [resetError, setResetError] = useState('');
 
-  const [schoolIdOpen, setSchoolIdOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [headlineIndex, setHeadlineIndex] = useState(0);
 
@@ -74,21 +72,18 @@ export const LoginPage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = loginStaff(email, password);
-    if (!res.ok) {
-      setError(res.error ?? 'Unable to sign in.');
+    setSubmitting(true);
+    try {
+      const res = await loginStaff(email, password);
+      if (!res.ok) {
+        setError(res.error ?? 'Unable to sign in.');
+      }
+    } finally {
+      setSubmitting(false);
     }
-  };
-
-  const handleSchoolIdLogin = (memberEmail: string) => {
-    setSchoolIdOpen(false);
-    setEmail(memberEmail);
-    setPassword('hellosense123');
-    setError('');
-    loginStaff(memberEmail, 'hellosense123');
   };
 
   const springTransition = reducedMotion
@@ -234,29 +229,10 @@ export const LoginPage: React.FC = () => {
               <Button
                 type="submit"
                 variant="solid"
+                disabled={submitting}
                 className="mt-1.5 h-[42px] w-full rounded-[8px] text-[13.5px] font-medium"
               >
-                Log in
-              </Button>
-
-              {/* OR Divider (shadcn Separator) */}
-              <div className="my-0.5 flex items-center gap-3">
-                <Separator className="flex-1 bg-[#E5E7EB]" />
-                <span className="text-[11px] font-medium tracking-[0.06em] text-[#9CA3AF] uppercase">
-                  OR
-                </span>
-                <Separator className="flex-1 bg-[#E5E7EB]" />
-              </div>
-
-              {/* Secondary SmartCard / School ID Button (shadcn Button outline) */}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSchoolIdOpen(true)}
-                className="h-[42px] w-full gap-2 rounded-[8px] border-[#D1D5DB] bg-white text-[13.5px] font-medium text-[#111827] shadow-2xs hover:border-[#9CA3AF] hover:bg-[#F9FAFB] hover:text-[#111827]"
-              >
-                <CreditCard data-icon="inline-start" className="text-[#4B5563]" />
-                <span>Log in with School ID</span>
+                {submitting ? 'Signing in...' : 'Log in'}
               </Button>
             </FieldGroup>
           </form>
@@ -451,6 +427,12 @@ export const LoginPage: React.FC = () => {
               className="h-10 rounded-[8px]"
             />
           </Field>
+          {resetError && (
+            <Alert variant="destructive" className="rounded-[8px] py-2.5">
+              <AlertCircle />
+              <AlertDescription>{resetError}</AlertDescription>
+            </Alert>
+          )}
           {resetSent && (
             <Alert variant="success" className="rounded-[8px] py-2.5">
               <CheckCircle2 />
@@ -470,56 +452,24 @@ export const LoginPage: React.FC = () => {
               type="button"
               variant="solid"
               className="rounded-[8px]"
-              onClick={() => {
-                if (!resetSent) setResetSent(true);
-                else setForgotOpen(false);
+              onClick={async () => {
+                if (resetSent) {
+                  setForgotOpen(false);
+                  return;
+                }
+                setResetError('');
+                const res = await sendPasswordReset(resetEmail);
+                if (res.ok) {
+                  setResetSent(true);
+                } else {
+                  setResetError(res.error ?? 'Failed to send reset link.');
+                }
               }}
             >
               {resetSent ? 'Done' : 'Send Link'}
             </Button>
           </div>
         </FieldGroup>
-      </DialogShell>
-
-      {/* School ID Quick Sign-In Dialog */}
-      <DialogShell
-        open={schoolIdOpen}
-        onOpenChange={setSchoolIdOpen}
-        title="Log in with School ID"
-        description="Select a verified staff pass to sign in immediately."
-        maxWidthClass="max-w-sm"
-      >
-        <div className="flex flex-col gap-2.5">
-          {staff.map((member) => (
-            <Button
-              key={member.id}
-              type="button"
-              variant="outline"
-              onClick={() => handleSchoolIdLogin(member.email)}
-              className="h-auto w-full justify-between gap-3 rounded-[12px] border-border bg-secondary/45 px-3.5 py-2.5 text-left hover:border-[#166BA8]/40 hover:bg-[#EFF6FF]/60 hover:text-foreground"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <PortraitAvatar
-                  seed={member.portraitSeed}
-                  name={member.name}
-                  size="sm"
-                  verified
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-semibold text-foreground">
-                    {member.name}
-                  </p>
-                  <p className="truncate text-[11.5px] font-normal text-muted-foreground">
-                    {member.role} · {member.email}
-                  </p>
-                </div>
-              </div>
-              <span className="shrink-0 text-[11.5px] font-semibold text-[#166BA8]">
-                Use ID
-              </span>
-            </Button>
-          ))}
-        </div>
       </DialogShell>
 
       {/* Terms of Use Dialog */}

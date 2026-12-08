@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Gauge } from 'lucide-react';
-import { WEEKDAY_ON_TIME } from '@/data/seedData';
+import { useAttendance } from '@/context/AttendanceContext';
+import { computeWeekdayOnTimeRates } from '@/lib/supabaseMappers';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
 import { RollingNumber } from '@/components/ui/RollingNumber';
@@ -14,7 +15,12 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
   onTimePercent = 92,
   deltaLabel = '+2.3%',
 }) => {
+  const { historyRows } = useAttendance();
   const [hoveredIdx, setHoveredIdx] = useState<number>(4); // Friday default highlight
+  const weekdaySeries = useMemo(
+    () => computeWeekdayOnTimeRates(historyRows),
+    [historyRows]
+  );
 
   const width = 230;
   const height = 98;
@@ -23,13 +29,13 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
   const padBottom = 22;
 
   const { points, linePath, areaPath } = useMemo(() => {
-    const min = 76;
+    const min = 0;
     const max = 100;
     const plotW = width - padX * 2;
     const plotH = height - padTop - padBottom;
 
-    const pts = WEEKDAY_ON_TIME.map((d, i) => {
-      const x = padX + (i / (WEEKDAY_ON_TIME.length - 1)) * plotW;
+    const pts = weekdaySeries.map((d, i) => {
+      const x = padX + (i / Math.max(1, weekdaySeries.length - 1)) * plotW;
       const y = padTop + ((max - d.rate) / (max - min)) * plotH;
       return { ...d, x, y, i };
     });
@@ -47,7 +53,7 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
     const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${base} L ${pts[0].x.toFixed(1)} ${base} Z`;
 
     return { points: pts, linePath: line, areaPath: area };
-  }, []);
+  }, [weekdaySeries]);
 
   return (
     <Card className="flex h-full flex-col justify-between">

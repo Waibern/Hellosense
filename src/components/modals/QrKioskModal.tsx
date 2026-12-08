@@ -1,35 +1,45 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { CheckCircle2, RefreshCw, ShieldAlert, Smartphone } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
 import { DialogShell } from '@/components/ui/DialogShell';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
-import { Button } from '@/components/ui/button';
-import { QrScanEvent } from '@/types/attendance';
-import { buildStationQrPayload, cn, generateRandomQrToken } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { mintGateQrPayload } from '@/services/kioskService';
+import { cn } from '@/lib/utils';
 
 export const QrKioskModal: React.FC = () => {
-  const { kioskOpen, setKioskOpen, students, stations, simulateQrScan } = useAttendance();
-  const selectedStationId = stations[0]?.id ?? 'st-a1';
-  const [clock, setClock] = useState(() =>
-    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  );
-  const [secondsLeft, setSecondsLeft] = useState(
-    () => (stations.find((s) => s.id === (stations[0]?.id ?? 'st-a1'))?.refreshIntervalSec || 5)
-  );
-  const [nonce, setNonce] = useState(() => generateRandomQrToken('HS'));
-  const [issuedAtMs, setIssuedAtMs] = useState(() => Date.now());
-  const [lastResult, setLastResult] = useState<QrScanEvent | null>(null);
-
-  const activeStation = stations.find((s) => s.id === selectedStationId) ?? stations[0];
+  const { kioskOpen, setKioskOpen, students, stations, events } = useAttendance();
+  const activeStation = stations[0];
+  const isOnline = activeStation?.status !== 'Offline';
   const isDynamic = activeStation?.qrMode !== 'Static Poster';
   const intervalTotal = activeStation?.refreshIntervalSec || 5;
 
+  const [clock, setClock] = useState(() =>
+    new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  );
+  const [secondsLeft, setSecondsLeft] = useState(intervalTotal);
+  const [nonce, setNonce] = useState('HS-LOADING');
+  const [qrPayload, setQrPayload] = useState('');
+  const [mintError, setMintError] = useState<string | null>(null);
+
+  const refreshSignedQr = useCallback(async () => {
+    if (!kioskOpen || !isOnline) return;
+    try {
+      const signed = await mintGateQrPayload();
+      setNonce(signed.token);
+      setQrPayload(JSON.stringify(signed));
+      setMintError(null);
+    } catch (err) {
+      setMintError(err instanceof Error ? err.message : 'Unable to sign gate QR');
+    }
+  }, [kioskOpen, isOnline]);
+
   useEffect(() => {
+    if (!kioskOpen) return;
     setSecondsLeft(intervalTotal);
-    setNonce(generateRandomQrToken('HS'));
-    setIssuedAtMs(Date.now());
-  }, [intervalTotal, selectedStationId, activeStation?.qrMode]);
+    refreshSignedQr();
+  }, [kioskOpen, intervalTotal, activeStation?.qrMode, isOnline, refreshSignedQr]);
 
   useEffect(() => {
     if (!kioskOpen) return;
@@ -37,11 +47,10 @@ export const QrKioskModal: React.FC = () => {
       setClock(
         new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
       );
-      if (isDynamic) {
+      if (isDynamic && isOnline) {
         setSecondsLeft((prev) => {
           if (prev <= 1) {
-            setNonce(generateRandomQrToken('HS'));
-            setIssuedAtMs(Date.now());
+            refreshSignedQr();
             return intervalTotal;
           }
           return prev - 1;
@@ -49,53 +58,34 @@ export const QrKioskModal: React.FC = () => {
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [kioskOpen, isDynamic, intervalTotal]);
-
-  const qrPayload = useMemo(() => {
-    const expiresAt = new Date(issuedAtMs + intervalTotal * 1000).toISOString();
-    return buildStationQrPayload(
-      activeStation?.id ?? 'st-a1',
-      nonce,
-      expiresAt,
-      activeStation?.name ?? 'Main Gate QR A1',
-      'MAIN-A1'
-    );
-  }, [activeStation?.id, activeStation?.name, nonce, issuedAtMs, intervalTotal]);
-
-  const triggerKioskScan = (studentCode: string) => {
-    const evt = simulateQrScan({
-      studentCode,
-      stationId: selectedStationId,
-      scanMethod: 'Mobile App',
-    });
-    if (evt) setLastResult(evt);
-  };
+  }, [kioskOpen, isDynamic, isOnline, intervalTotal, refreshSignedQr]);
 
   const handleManualRotate = () => {
-    setNonce(generateRandomQrToken('HS'));
-    setIssuedAtMs(Date.now());
+    refreshSignedQr();
     setSecondsLeft(intervalTotal);
   };
+
+  const recentEvents = events.slice(0, 6);
+  const lastResult = recentEvents[0] ?? null;
 
   return (
     <DialogShell
       open={kioskOpen}
       onOpenChange={setKioskOpen}
       title="School Gate QR Display"
-      description="Live rotating gate QR code for the student React Native app to scan."
+      description="Live HMAC-signed rotating gate QR code for the student mobile app."
       maxWidthClass="max-w-3xl"
     >
       <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-        {/* Left Simulated Classroom/Gate QR Screen */}
         <div className="md:col-span-6">
           <div className="hs-insight-hero flex h-full min-h-[370px] flex-col justify-between p-5 text-white">
             <div className="relative z-10 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-[11px] font-medium tracking-wider uppercase text-white/80">
-                  {activeStation?.zone}
+                  {activeStation?.zone ?? 'Main Gate'}
                 </p>
                 <p className="truncate text-[14px] font-semibold text-white">
-                  {activeStation?.name}
+                  {activeStation?.name ?? 'Main Gate QR A1'}
                 </p>
               </div>
               <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium tabular-nums">
@@ -105,13 +95,19 @@ export const QrKioskModal: React.FC = () => {
 
             <div className="relative z-10 my-4 flex flex-col items-center text-center">
               <div className="rounded-[20px] bg-white p-3.5 shadow-[0_12px_30px_rgba(15,23,42,0.22)]">
-                <QRCodeSVG
-                  value={qrPayload}
-                  size={156}
-                  level="M"
-                  bgColor="#FFFFFF"
-                  fgColor="#0F172A"
-                />
+                {isOnline && qrPayload ? (
+                  <QRCodeSVG
+                    value={qrPayload}
+                    size={156}
+                    level="M"
+                    bgColor="#FFFFFF"
+                    fgColor="#0F172A"
+                  />
+                ) : (
+                  <div className="flex h-[156px] w-[156px] items-center justify-center px-3 text-center text-[12px] font-medium text-[#475569]">
+                    {mintError || (isOnline ? 'Minting signed QR...' : 'Gate Offline')}
+                  </div>
+                )}
               </div>
 
               <div className="mt-3 flex items-center gap-2">
@@ -134,15 +130,12 @@ export const QrKioskModal: React.FC = () => {
                 )}
               </div>
 
-              {isDynamic && (
+              {isDynamic && isOnline && (
                 <div className="mt-2.5 h-1.5 w-44 overflow-hidden rounded-full bg-white/20">
                   <div
                     className="h-full rounded-full bg-white transition-all duration-500"
                     style={{
-                      width: `${Math.max(
-                        6,
-                        (secondsLeft / intervalTotal) * 100
-                      )}%`,
+                      width: `${Math.max(6, (secondsLeft / intervalTotal) * 100)}%`,
                     }}
                   />
                 </div>
@@ -180,7 +173,6 @@ export const QrKioskModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Controls & Student Phone Scan Trigger */}
         <div className="flex flex-col justify-between gap-4 md:col-span-6">
           <div className="rounded-[14px] border border-border bg-secondary/60 px-3.5 py-2.5">
             <p className="text-[11px] font-medium text-muted-foreground">Active School Gate</p>
@@ -197,45 +189,52 @@ export const QrKioskModal: React.FC = () => {
           <div className="flex-1">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-[12.5px] font-semibold text-foreground">
-                Simulate Student App Scan
+                Live Gate Scan Feed
               </p>
-              <span className="text-[11px] text-muted-foreground">One-click demo</span>
+              <span className="text-[11px] text-muted-foreground">Realtime sync</span>
             </div>
-            <div className="flex max-h-[215px] flex-col gap-2 overflow-y-auto pr-1">
-              {students.slice(0, 7).map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => triggerKioskScan(st.studentCode)}
-                  className="apple-press flex w-full items-center justify-between rounded-[14px] border border-border bg-card px-3 py-2 text-left transition-colors hover:border-primary/45 hover:bg-secondary/50"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <PortraitAvatar seed={st.portraitSeed} name={st.name} size="sm" />
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium text-[#0F172A]">
-                        {st.name}
-                      </p>
-                      <p className="text-[11px] text-[#64748B]">
-                        {st.classGroup} · {st.studentCode}
-                      </p>
+            <div className="flex max-h-[260px] flex-col gap-2 overflow-y-auto pr-1">
+              {recentEvents.length === 0 ? (
+                <div className="rounded-[14px] border border-dashed border-border p-6 text-center text-[12px] text-muted-foreground">
+                  Waiting for students to scan the gate QR code from the mobile app.
+                </div>
+              ) : (
+                recentEvents.map((ev) => {
+                  const matched = ev.studentId
+                    ? students.find((s) => s.id === ev.studentId)
+                    : undefined;
+                  return (
+                    <div
+                      key={ev.id}
+                      className="flex items-center justify-between rounded-[14px] border border-border bg-card px-3 py-2"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <PortraitAvatar
+                          seed={matched?.portraitSeed ?? 1}
+                          name={ev.studentName}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-[#0F172A]">
+                            {ev.studentName}
+                          </p>
+                          <p className="text-[11px] text-[#64748B] tabular-nums">
+                            {ev.studentCode} · {ev.timeLabel}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge
+                        variant={ev.result === 'Granted' ? 'softSuccess' : 'softDestructive'}
+                        className="shrink-0"
+                      >
+                        {ev.result === 'Granted' ? 'Granted' : 'Denied'}
+                      </Badge>
                     </div>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-medium text-[#2D73DB]">
-                    Scan QR
-                  </span>
-                </button>
-              ))}
+                  );
+                })
+              )}
             </div>
           </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => triggerKioskScan('EXP-SCREENSHOT')}
-            className="w-full border-[#FECACA] bg-[#FEF2F2] text-[12px] text-[#B91C1C] hover:bg-[#FEE2E2] hover:text-[#B91C1C]"
-          >
-            Test Expired QR Rejection
-          </Button>
         </div>
       </div>
     </DialogShell>

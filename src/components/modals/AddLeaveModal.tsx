@@ -54,10 +54,10 @@ export const AddLeaveModal: React.FC = () => {
     }
   }, [addLeaveModalOpen, addLeaveStudentId, students, defaultTodayLabel]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentId) return;
-    const created = addLeaveRequest({
+    const ok = await addLeaveRequest({
       studentId,
       leaveType,
       dateRange: dateRange.trim() || defaultTodayLabel,
@@ -65,7 +65,7 @@ export const AddLeaveModal: React.FC = () => {
       reason: reason.trim() || 'Parent-notified absence logged by teacher',
       autoApprove,
     });
-    if (created) {
+    if (ok) {
       setAddLeaveModalOpen(false);
     }
   };
