@@ -22,7 +22,7 @@ export const AddEmployeeModal: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [gender, setGender] = useState<UserGender>('Female');
-  const [classGroup, setClassGroup] = useState<string>(classes[0]?.name ?? 'Grade 12 · Science');
+  const [classGroup, setClassGroup] = useState<string>(classes[0]?.name ?? '10 PPLG 1');
   const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
   const [password, setPassword] = useState('');

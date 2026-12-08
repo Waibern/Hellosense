@@ -33,11 +33,34 @@ test('003_pg_cron_mark_alpha.sql schedules daily mark_alpha cron job safely', ()
   assert.match(cronSql, /5 5 \* \* 1-5/);
 });
 
-test('seed.sql seeds public.classes matching the 5 school classes', () => {
+test('seed.sql seeds the 6 PPLG/RPL/GameDev classes with 62 students (including 12, 9, and 11 counts)', () => {
   const seed = fs.readFileSync(path.join(ROOT, 'supabase/seed.sql'), 'utf8');
   assert.match(seed, /insert into public\.classes/i);
-  assert.match(seed, /Grade 12 · Science/);
-  assert.match(seed, /Grade 10 · Science/);
+  for (const cls of ['10 PPLG 1', '10 PPLG 2', '11 RPL', '11 GameDev', '12 RPL', '12 GameDev']) {
+    assert.ok(seed.includes(`'${cls}'`), `Missing class ${cls} in seed.sql`);
+  }
+  const counts = {
+    '10 PPLG 1': 0,
+    '10 PPLG 2': 0,
+    '11 RPL': 0,
+    '11 GameDev': 0,
+    '12 RPL': 0,
+    '12 GameDev': 0,
+  };
+  for (const line of seed.split('\n')) {
+    if (!line.includes("'STD2026")) continue;
+    for (const cls of Object.keys(counts)) {
+      if (line.includes(`'${cls}'`)) counts[cls] += 1;
+    }
+  }
+  assert.deepEqual(counts, {
+    '10 PPLG 1': 12,
+    '10 PPLG 2': 10,
+    '11 RPL': 11,
+    '11 GameDev': 9,
+    '12 RPL': 10,
+    '12 GameDev': 10,
+  });
 });
 
 import { signGateToken, buildSignedQrPayload } from '../supabase/functions/_shared/hmac.ts';

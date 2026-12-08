@@ -113,7 +113,7 @@ export const ManageClassesModal: React.FC = () => {
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="Class name (e.g. Grade 10 · Arts)"
+              placeholder="Class name (e.g. 10 PPLG 3)"
               aria-label="New class name"
               className="h-8.5 text-[12.5px] sm:col-span-5"
             />

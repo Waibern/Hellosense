@@ -34,7 +34,7 @@ export const ImportStudentsModal: React.FC = () => {
   const [rawText, setRawText] = useState('');
   const [importing, setImporting] = useState(false);
   const [defaultClass, setDefaultClass] = useState<string>(
-    classes[0]?.name ?? 'Grade 12 · Science'
+    classes[0]?.name ?? '10 PPLG 1'
   );
   const [defaultGender, setDefaultGender] = useState<UserGender>('Female');
 

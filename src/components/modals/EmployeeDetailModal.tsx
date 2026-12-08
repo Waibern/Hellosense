@@ -90,7 +90,7 @@ export const EmployeeDetailModal: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editGender, setEditGender] = useState<UserGender>('Female');
-  const [editClass, setEditClass] = useState<string>(classes[0]?.name ?? 'Grade 12 · Science');
+  const [editClass, setEditClass] = useState<string>(classes[0]?.name ?? '10 PPLG 1');
   const [editGuardianName, setEditGuardianName] = useState('');
   const [editGuardianPhone, setEditGuardianPhone] = useState('');
   const [editingNote, setEditingNote] = useState(false);
