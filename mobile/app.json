@@ -8,6 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
+      "bundleIdentifier": "com.hellosense.app",
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "HelloSense memerlukan akses kamera untuk memindai QR Code presensi.",

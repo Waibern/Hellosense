@@ -110,11 +110,11 @@ export default function HomeScreen() {
 
   const presentCount = String(
     summaryThisMonth.hadir + summaryThisMonth.terlambat
-  ).padStart(2, '0');
-  const alphaCount = String(summaryThisMonth.alpha).padStart(2, '0');
+  );
+  const alphaCount = String(summaryThisMonth.alpha);
   const leaveCount = String(
     summaryThisMonth.izin + summaryThisMonth.sakit
-  ).padStart(2, '0');
+  );
   const monthTag = MONTH_SHORT_ID[now.getMonth()];
 
   return (
