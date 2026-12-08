@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBadge } from '@/components/ui/Badge';
 import { BottomSheetModal } from '@/components/ui/BottomSheetModal';
 import { Button } from '@/components/ui/Button';
+import { HoverUpPage } from '@/components/ui/HoverUpPage';
 import { buildLiveGateQrPayload, DEMO_QR_PRESETS } from '@/data/seed';
 import { useAttendance, type ScanQrResult } from '@/context/AttendanceContext';
 import { formatIndonesianDate } from '@/lib/attendance-engine';
@@ -29,7 +30,7 @@ import { formatIndonesianDate } from '@/lib/attendance-engine';
 export default function ScannerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { scanQrAttendance, todayRecord } = useAttendance();
+  const { scanQrAttendance } = useAttendance();
   const [permission, requestPermission] = useCameraPermissions();
 
   const [torchOn, setTorchOn] = useState(false);
@@ -62,10 +63,9 @@ export default function ScannerScreen() {
   };
 
   const hasPermission = Boolean(permission?.granted);
-  const isCheckOutMode =
-    Boolean(todayRecord?.checkInTime) && !todayRecord?.checkOutTime;
 
   return (
+    <HoverUpPage className="bg-slate-950">
     <View className="flex-1 bg-slate-950">
       {/* Live Camera when permitted and not on web-restricted context */}
       {hasPermission && Platform.OS !== 'web' ? (
@@ -115,7 +115,7 @@ export default function ScannerScreen() {
 
         <View className="px-4 py-1.5 rounded-full bg-black/45 border border-white/20">
           <Text className="text-[13px] font-semibold text-white">
-            {isCheckOutMode ? 'Scan QR Pulang' : 'Scan QR Masuk'}
+            Scan QR Masuk
           </Text>
         </View>
 
@@ -207,12 +207,10 @@ export default function ScannerScreen() {
             </View>
 
             <Text className="text-[22px] font-bold text-slate-900 text-center">
-              {resultModal.action === 'check_out'
-                ? 'Anda berhasil Absen Pulang'
-                : 'Anda berhasil Absen'}
+              Anda berhasil Absen Masuk
             </Text>
             <Text className="text-[13.5px] text-slate-500 text-center mt-1.5 mb-5">
-              Selamat data absen Anda berhasil di rekam
+              Selamat data presensi masuk Anda berhasil direkam
             </Text>
 
             {/* Detail Absen Card */}
@@ -238,9 +236,7 @@ export default function ScannerScreen() {
                     className="text-[13.5px] text-slate-700 font-medium"
                     style={{ fontVariant: ['tabular-nums'] }}
                   >
-                    {resultModal.action === 'check_out'
-                      ? resultModal.record.checkOutTime
-                      : resultModal.record.checkInTime}
+                    {resultModal.record.checkInTime}
                   </Text>
                 </View>
 
@@ -267,5 +263,6 @@ export default function ScannerScreen() {
         ) : null}
       </BottomSheetModal>
     </View>
+    </HoverUpPage>
   );
 }

@@ -38,11 +38,15 @@ export function generateRandomQrToken(prefix = 'HS-QR'): string {
 export function buildStationQrPayload(
   stationId: string,
   nonce: string,
-  expiresAtIso: string
+  expiresAtIso: string,
+  location = 'Main Gate QR A1',
+  stationCode = 'MAIN-A1'
 ): string {
   return JSON.stringify({
-    app: 'hiresense',
+    app: 'hellosense',
     station_id: stationId,
+    station_code: stationCode,
+    location,
     token: nonce,
     expires_at: expiresAtIso,
   });

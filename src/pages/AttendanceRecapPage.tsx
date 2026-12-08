@@ -64,15 +64,18 @@ export const AttendanceRecapPage: React.FC = () => {
     events,
     globalSearch,
     updateLeaveStatus,
+    approveAllPendingLeaves,
     approveRecap,
-    approveAllVerifiedRecaps,
   } = useAttendance();
 
   const [pickerMode, setPickerMode] = useState<DatePickerMode>('range');
-  const [singleDate, setSingleDate] = useState<Date | undefined>(new Date(2026, 11, 7));
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(2026, 11, 1),
-    to: new Date(2026, 11, 14),
+  const [singleDate, setSingleDate] = useState<Date | undefined>(() => new Date());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
+    const now = new Date();
+    return {
+      from: new Date(now.getFullYear(), now.getMonth(), 1),
+      to: now,
+    };
   });
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [filterTab, setFilterTab] = useState<RecapFilterTab>('all');
@@ -144,10 +147,21 @@ export const AttendanceRecapPage: React.FC = () => {
     });
   }, [studentStats, filterTab, globalSearch]);
 
-  const unapprovedVerifiedCount = useMemo(
-    () => studentStats.filter((r) => r.st.recapStatus === 'QR Verified').length,
+  const pendingLeaveRecapsCount = useMemo(
+    () =>
+      studentStats.filter((r) => {
+        if (r.st.presence === 'Check-In') return false;
+        if (r.st.status === 'Alpha' || r.st.status === 'Awaiting QR') return false;
+        return r.stLeaves.some((lv) => lv.approvalStatus === 'Pending') || r.st.recapStatus !== 'Approved';
+      }).length,
     [studentStats]
   );
+
+  const handleApproveLeaveRow = (row: (typeof studentStats)[number]) => {
+    const pending = row.stLeaves.filter((lv) => lv.approvalStatus === 'Pending');
+    pending.forEach((lv) => updateLeaveStatus(lv.id, 'Approved'));
+    approveRecap(row.st.id);
+  };
 
   const selectedDetail = useMemo(
     () => studentStats.find((r) => r.st.id === detailStudentId) ?? null,
@@ -197,7 +211,7 @@ export const AttendanceRecapPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `hiresense-student-recap-${pickerMode}.csv`;
+    a.download = `hellosense-student-recap-${pickerMode}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success('Exported student attendance recap CSV');
@@ -416,10 +430,10 @@ export const AttendanceRecapPage: React.FC = () => {
                         variant="secondary"
                         size="sm"
                         onClick={() => {
-                          setDateRange({
-                            from: new Date(2026, 11, 1),
-                            to: new Date(2026, 11, 7),
-                          });
+                          const now = new Date();
+                          const from = new Date(now);
+                          from.setDate(now.getDate() - 6);
+                          setDateRange({ from, to: now });
                           setCalendarOpen(false);
                         }}
                         className="h-7 px-2.5 text-[11px]"
@@ -431,30 +445,32 @@ export const AttendanceRecapPage: React.FC = () => {
                         variant="secondary"
                         size="sm"
                         onClick={() => {
+                          const now = new Date();
                           setDateRange({
-                            from: new Date(2026, 11, 1),
-                            to: new Date(2026, 11, 14),
+                            from: new Date(now.getFullYear(), now.getMonth(), 1),
+                            to: now,
                           });
                           setCalendarOpen(false);
                         }}
                         className="h-7 px-2.5 text-[11px]"
                       >
-                        Dec 01 – 14
+                        This Month
                       </Button>
                       <Button
                         type="button"
                         variant="secondary"
                         size="sm"
                         onClick={() => {
+                          const now = new Date();
                           setDateRange({
-                            from: new Date(2026, 10, 16),
-                            to: new Date(2026, 10, 30),
+                            from: new Date(now.getFullYear(), now.getMonth() - 1, 1),
+                            to: new Date(now.getFullYear(), now.getMonth(), 0),
                           });
                           setCalendarOpen(false);
                         }}
                         className="h-7 px-2.5 text-[11px]"
                       >
-                        Nov 16 – 30
+                        Last Month
                       </Button>
                     </div>
                   )}
@@ -512,12 +528,12 @@ export const AttendanceRecapPage: React.FC = () => {
               type="button"
               size="sm"
               variant="outline"
-              disabled={unapprovedVerifiedCount === 0}
-              onClick={approveAllVerifiedRecaps}
+              disabled={pendingLeaveRecapsCount === 0}
+              onClick={approveAllPendingLeaves}
               className="gap-1.5 text-[#0D8A5A] hover:border-[#0D8A5A]/50 hover:text-[#0D8A5A]"
             >
               <CheckCheck className="size-3.5" />
-              Approve Verified ({unapprovedVerifiedCount})
+              Approve Pending Leaves ({pendingLeaveRecapsCount})
             </Button>
           </div>
         </CardHeader>
@@ -607,32 +623,37 @@ export const AttendanceRecapPage: React.FC = () => {
                   </TableCell>
 
                   <TableCell>
-                    <Badge
-                      variant={
-                        row.st.recapStatus === 'Approved'
-                          ? 'softSuccess'
-                          : row.st.recapStatus === 'QR Verified'
-                          ? 'cobalt'
-                          : 'warning'
-                      }
-                    >
-                      {row.st.recapStatus}
-                    </Badge>
+                    {row.st.presence === 'Check-In' ? (
+                      <Badge variant="softSuccess">Auto Verified</Badge>
+                    ) : row.st.status === 'Alpha' ? (
+                      <Badge variant="softDestructive">Alpha (No Approval)</Badge>
+                    ) : row.st.status === 'Awaiting QR' ? (
+                      <Badge variant="secondary">Awaiting QR</Badge>
+                    ) : row.stLeaves.some((lv) => lv.approvalStatus === 'Pending') ||
+                      row.st.recapStatus !== 'Approved' ? (
+                      <Badge variant="warning">Needs Approval</Badge>
+                    ) : (
+                      <Badge variant="softSuccess">Approved</Badge>
+                    )}
                   </TableCell>
 
                   <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                     <div className="inline-flex items-center gap-1.5">
-                      {row.st.recapStatus !== 'Approved' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => approveRecap(row.st.id)}
-                          className="h-7.5 border-[#A7F3D0] bg-[#ECFDF5] px-2.5 text-[11px] font-semibold text-[#047857] hover:bg-[#0D8A5A] hover:text-white"
-                        >
-                          <Check className="size-3" />
-                          Approve
-                        </Button>
-                      )}
+                      {row.st.presence !== 'Check-In' &&
+                        row.st.status !== 'Alpha' &&
+                        row.st.status !== 'Awaiting QR' &&
+                        (row.stLeaves.some((lv) => lv.approvalStatus === 'Pending') ||
+                          row.st.recapStatus !== 'Approved') && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleApproveLeaveRow(row)}
+                            className="h-7.5 border-[#A7F3D0] bg-[#ECFDF5] px-2.5 text-[11px] font-semibold text-[#047857] hover:bg-[#0D8A5A] hover:text-white"
+                          >
+                            <Check className="size-3" />
+                            Approve
+                          </Button>
+                        )}
                       <Button
                         size="sm"
                         variant="outline"
@@ -765,16 +786,20 @@ export const AttendanceRecapPage: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                  {selectedDetail.st.recapStatus !== 'Approved' && (
-                    <Button
-                      type="button"
-                      className="w-full"
-                      onClick={() => approveRecap(selectedDetail.st.id)}
-                    >
-                      <Check className="size-4" />
-                      Approve Student Recap
-                    </Button>
-                  )}
+                  {selectedDetail.st.presence !== 'Check-In' &&
+                    selectedDetail.st.status !== 'Alpha' &&
+                    selectedDetail.st.status !== 'Awaiting QR' &&
+                    (selectedDetail.stLeaves.some((lv) => lv.approvalStatus === 'Pending') ||
+                      selectedDetail.st.recapStatus !== 'Approved') && (
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={() => handleApproveLeaveRow(selectedDetail)}
+                      >
+                        <Check className="size-4" />
+                        Approve Leave Recap
+                      </Button>
+                    )}
                 </TabsContent>
 
                 <TabsContent value="leave" className="mt-4 flex-1 overflow-hidden">

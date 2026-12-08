@@ -3,6 +3,7 @@ import { Toaster } from 'sonner';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AttendanceProvider, useAttendance } from '@/context/AttendanceContext';
 import { TopNav } from '@/components/layout/TopNav';
+import { LoginPage } from '@/pages/LoginPage';
 import { AttendancePage } from '@/pages/AttendancePage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { EmployeesPage } from '@/pages/EmployeesPage';
@@ -71,12 +72,42 @@ const PageRouter: React.FC = () => {
   );
 };
 
+const AppShell: React.FC = () => {
+  const { isAuthenticated } = useAttendance();
+
+  return (
+    <AnimatePresence mode="wait">
+      {isAuthenticated ? (
+        <motion.div
+          key="dashboard-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+        >
+          <PageRouter />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="login-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+        >
+          <LoginPage />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AttendanceProvider>
         <TooltipProvider delayDuration={150}>
-          <PageRouter />
+          <AppShell />
           <Toaster
             position="bottom-right"
             toastOptions={{

@@ -34,6 +34,7 @@ export const AttendanceStatusPill: React.FC<{
     Excused: 'bg-[#2D73DB] text-white',
     'Sick Leave': 'bg-[#0F8F76] text-white',
     Alpha: 'bg-[#D13B38] text-white',
+    'Awaiting QR': 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]',
   };
 
   return (

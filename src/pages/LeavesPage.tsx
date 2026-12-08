@@ -809,13 +809,33 @@ export const LeavesPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5 rounded-[16px] border border-border bg-card p-4">
+                    <div className="flex flex-col gap-1.5 rounded-[16px] border border-border bg-card p-4">
                   <span className="text-[11px] font-medium text-muted-foreground">
                     Reason &amp; Supporting Note
                   </span>
                   <p className="text-[13px] leading-relaxed text-foreground">
                     {inspectingLeave.reason}
                   </p>
+                  {inspectingLeave.attachmentName && (
+                    <div className="mt-2 flex items-center justify-between gap-2 rounded-[12px] border border-[#BFDBFE] bg-[#EFF6FF]/60 px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <FileText className="size-4 shrink-0 text-[#2D73DB]" />
+                        <span className="truncate text-[12px] font-medium text-[#1D4ED8]">
+                          {inspectingLeave.attachmentName}
+                        </span>
+                      </div>
+                      {inspectingLeave.attachmentUrl && (
+                        <a
+                          href={inspectingLeave.attachmentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0 text-[11.5px] font-semibold text-[#2D73DB] hover:underline"
+                        >
+                          View Proof
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {inspectingStudent && (

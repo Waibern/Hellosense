@@ -32,9 +32,13 @@ export const AddLeaveModal: React.FC = () => {
     addLeaveRequest,
   } = useAttendance();
 
+  const defaultTodayLabel = new Date().toLocaleDateString('en-US', {
+    month: 'short',
+    day: '2-digit',
+  });
   const [studentId, setStudentId] = useState<string>(students[0]?.id ?? '');
   const [leaveType, setLeaveType] = useState<LeaveRequest['leaveType']>('Sick Leave');
-  const [dateRange, setDateRange] = useState('Dec 07');
+  const [dateRange, setDateRange] = useState(defaultTodayLabel);
   const [days, setDays] = useState('1');
   const [reason, setReason] = useState('');
   const [autoApprove, setAutoApprove] = useState(true);
@@ -43,12 +47,12 @@ export const AddLeaveModal: React.FC = () => {
     if (addLeaveModalOpen) {
       setStudentId(addLeaveStudentId ?? students[0]?.id ?? '');
       setLeaveType('Sick Leave');
-      setDateRange('Dec 07');
+      setDateRange(defaultTodayLabel);
       setDays('1');
       setReason('');
       setAutoApprove(true);
     }
-  }, [addLeaveModalOpen, addLeaveStudentId, students]);
+  }, [addLeaveModalOpen, addLeaveStudentId, students, defaultTodayLabel]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +60,7 @@ export const AddLeaveModal: React.FC = () => {
     const created = addLeaveRequest({
       studentId,
       leaveType,
-      dateRange: dateRange.trim() || 'Dec 07',
+      dateRange: dateRange.trim() || defaultTodayLabel,
       days: Number(days) || 1,
       reason: reason.trim() || 'Parent-notified absence logged by teacher',
       autoApprove,

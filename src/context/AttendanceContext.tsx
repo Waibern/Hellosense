@@ -5,6 +5,7 @@ import {
   SEED_CLASSES,
   SEED_EVENTS,
   SEED_LEAVE_REQUESTS,
+  SEED_STAFF,
   SEED_STATIONS,
   SEED_STUDENTS,
 } from '@/data/seedData';
@@ -16,11 +17,14 @@ import {
   QrScanEvent,
   QrStation,
   SchoolClass,
+  StaffMember,
+  StaffRole,
   Student,
 } from '@/types/attendance';
 import { getCurrentClockLabel } from '@/lib/utils';
 import {
   deriveClassShortLabel,
+  formatAlphaCutoffLabel,
   formatBellCutoffLabel,
   normalizeStudentsWithAlpha,
   parseClockMinutes,
@@ -33,6 +37,14 @@ interface AttendanceState {
   events: QrScanEvent[];
   leaveRequests: LeaveRequest[];
   bellSchedule: BellSchedule;
+  staff: StaffMember[];
+  activeStaffId: string;
+}
+
+export interface AddStaffInput {
+  name: string;
+  email: string;
+  role: StaffRole;
 }
 
 export interface AddStudentInput {
@@ -58,6 +70,8 @@ export interface AddLeaveInput {
   dateRange: string;
   days: number;
   reason: string;
+  attachmentName?: string;
+  attachmentUrl?: string;
   autoApprove?: boolean;
 }
 
@@ -94,6 +108,9 @@ type EditableStudentFields = Partial<
 >;
 
 interface AttendanceContextValue {
+  isAuthenticated: boolean;
+  loginStaff: (email: string, password: string) => { ok: boolean; error?: string };
+  logoutStaff: () => void;
   activePage: NavPage;
   setActivePage: (page: NavPage) => void;
   globalSearch: string;
@@ -104,6 +121,11 @@ interface AttendanceContextValue {
   events: QrScanEvent[];
   leaveRequests: LeaveRequest[];
   bellSchedule: BellSchedule;
+  staff: StaffMember[];
+  activeStaff: StaffMember;
+  setActiveStaffId: (staffId: string) => void;
+  addStaff: (input: AddStaffInput) => StaffMember | null;
+  removeStaff: (staffId: string) => void;
   scanModalOpen: boolean;
   setScanModalOpen: (open: boolean) => void;
   addStudentModalOpen: boolean;
@@ -165,15 +187,23 @@ interface AttendanceContextValue {
   clearUnreadAlerts: () => void;
 }
 
-const STORAGE_KEY = 'hiresense_student_qr_v6';
+const STORAGE_KEY = 'hellosense_student_qr_v7';
+const LEGACY_STORAGE_KEY = 'hellosense_student_qr_v6';
+const AUTH_STORAGE_KEY = 'hellosense_staff_auth_v1';
 
 const defaultState: AttendanceState = {
-  students: SEED_STUDENTS,
+  students: normalizeStudentsWithAlpha(
+    SEED_STUDENTS,
+    SEED_LEAVE_REQUESTS,
+    DEFAULT_BELL_SCHEDULE.alphaCutoffMin
+  ),
   classes: SEED_CLASSES,
   stations: SEED_STATIONS,
   events: SEED_EVENTS,
   leaveRequests: SEED_LEAVE_REQUESTS,
   bellSchedule: DEFAULT_BELL_SCHEDULE,
+  staff: SEED_STAFF,
+  activeStaffId: SEED_STAFF[0].id,
 };
 
 const AttendanceContext = createContext<AttendanceContextValue | null>(null);
@@ -243,7 +273,14 @@ function buildManualStudentState(
 }
 
 export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activePage, setActivePage] = useState<NavPage>('attendance');
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(AUTH_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [activePage, setActivePage] = useState<NavPage>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
   const [scanModalOpen, setScanModalOpen] = useState(false);
   const [addStudentModalOpen, setAddStudentModalOpen] = useState(false);
@@ -268,17 +305,27 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [state, setState] = useState<AttendanceState>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<AttendanceState>;
         if (parsed.students?.length && parsed.stations?.length) {
+          const bell: BellSchedule = {
+            ...DEFAULT_BELL_SCHEDULE,
+            ...(parsed.bellSchedule ?? {}),
+          };
           return {
-            students: normalizeStudentsWithAlpha(parsed.students, parsed.leaveRequests ?? []),
+            students: normalizeStudentsWithAlpha(
+              parsed.students,
+              parsed.leaveRequests ?? [],
+              bell.alphaCutoffMin
+            ),
             classes: parsed.classes?.length ? parsed.classes : SEED_CLASSES,
-            stations: parsed.stations.map(normalizeStation),
+            stations: [normalizeStation(parsed.stations[0])],
             events: parsed.events ?? SEED_EVENTS,
             leaveRequests: parsed.leaveRequests ?? SEED_LEAVE_REQUESTS,
-            bellSchedule: parsed.bellSchedule ?? DEFAULT_BELL_SCHEDULE,
+            bellSchedule: bell,
+            staff: parsed.staff?.length ? parsed.staff : SEED_STAFF,
+            activeStaffId: parsed.activeStaffId ?? SEED_STAFF[0].id,
           };
         }
       }
@@ -287,6 +334,64 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
     return defaultState;
   });
+
+  const loginStaff = (email: string, password: string): { ok: boolean; error?: string } => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPass = password.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return { ok: false, error: 'Enter a valid school email address.' };
+    }
+    if (cleanPass.length < 6) {
+      return { ok: false, error: 'Password must be at least 6 characters.' };
+    }
+
+    const matched = state.staff.find((m) => m.email.toLowerCase() === cleanEmail);
+    if (matched) {
+      setState((prev) => ({ ...prev, activeStaffId: matched.id }));
+      toast.success(`Signed in as ${matched.name}`);
+    } else {
+      const inferredName =
+        cleanEmail
+          .split('@')[0]
+          .split(/[._-]/)
+          .filter(Boolean)
+          .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+          .join(' ') || 'Staff Coordinator';
+      const created: StaffMember = {
+        id: `stf-${Date.now().toString(36)}`,
+        name: inferredName,
+        email: cleanEmail,
+        role: 'Coordinator',
+        portraitSeed: (state.staff.length % 10) + 1,
+      };
+      setState((prev) => ({
+        ...prev,
+        staff: [...prev.staff, created],
+        activeStaffId: created.id,
+      }));
+      toast.success(`Signed in as ${created.name}`);
+    }
+
+    setActivePage('dashboard');
+    setIsAuthenticated(true);
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+    return { ok: true };
+  };
+
+  const logoutStaff = () => {
+    setIsAuthenticated(false);
+    setActivePage('dashboard');
+    try {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    toast.success('Signed out of HelloSense Dashboard');
+  };
 
   useEffect(() => {
     try {
@@ -314,6 +419,8 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     const matched = state.students.find((s) => s.studentCode.toUpperCase() === cleanCode);
     const nowClock = getCurrentClockLabel();
+    const resolvedStationCode =
+      station.id === 'st-a1' ? 'MAIN-A1' : station.id.toUpperCase();
 
     if (!matched) {
       const isExpired = cleanCode.includes('EXP');
@@ -321,7 +428,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         id: `evt-${Date.now()}`,
         timeLabel: nowClock,
         dateLabel: 'Today',
-        stationCode: station.id.toUpperCase(),
+        stationCode: resolvedStationCode,
         studentId: null,
         studentName: isExpired ? 'Expired QR Screenshot' : 'Unrecognized Student',
         studentCode: 'UNKNOWN',
@@ -352,7 +459,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         id: `evt-${Date.now()}`,
         timeLabel: nowClock,
         dateLabel: 'Today',
-        stationCode: station.id.toUpperCase(),
+        stationCode: resolvedStationCode,
         studentId: matched.id,
         studentName: matched.name,
         studentCode: matched.studentCode,
@@ -378,13 +485,53 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return suspendedEvent;
     }
 
+    if (matched.presence === 'Check-In') {
+      toast.info(`${matched.name} already checked in today`, {
+        description: `Recorded at ${matched.checkInTime} · ${matched.lastStation}`,
+      });
+      return null;
+    }
+
+    if (
+      matched.presence === 'Absent' &&
+      (matched.status === 'Sick Leave' || matched.status === 'Excused')
+    ) {
+      const leaveBlockedEvent: QrScanEvent = {
+        id: `evt-${Date.now()}`,
+        timeLabel: nowClock,
+        dateLabel: 'Today',
+        stationCode: resolvedStationCode,
+        studentId: matched.id,
+        studentName: matched.name,
+        studentCode: matched.studentCode,
+        stationId: station.id,
+        stationName: station.name,
+        zone: station.zone,
+        direction: 'Denied',
+        scanMethod,
+        result: 'Denied - On Approved Leave',
+      };
+
+      setState((prev) => ({
+        ...prev,
+        events: [leaveBlockedEvent, ...prev.events].slice(0, 50),
+        stations: prev.stations.map((s) =>
+          s.id === station.id ? { ...s, scansToday: s.scansToday + 1 } : s
+        ),
+      }));
+      toast.error(`Approved Leave Active · ${matched.name}`, {
+        description: `Student is currently marked ${matched.status} today.`,
+      });
+      return leaveBlockedEvent;
+    }
+
     const now = new Date();
     const minutesOfDay = now.getHours() * 60 + now.getMinutes();
     const cutoffMin = state.bellSchedule.startTimeMin + state.bellSchedule.graceMinutes;
     let nextStatus: AttendanceStatus = 'Punctual';
     let nextNote = `Verified QR check-in · ${station.name}`;
 
-    if (minutesOfDay > cutoffMin && minutesOfDay <= 11 * 60) {
+    if (minutesOfDay > cutoffMin) {
       nextStatus = 'Late Check-in';
       const minsLate = minutesOfDay - cutoffMin;
       nextNote = `Arrived ${minsLate} mins after cutoff · ${station.name}`;
@@ -394,7 +541,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       id: `evt-${Date.now()}`,
       timeLabel: nowClock,
       dateLabel: 'Today',
-      stationCode: station.id.toUpperCase(),
+      stationCode: resolvedStationCode,
       studentId: matched.id,
       studentName: matched.name,
       studentCode: matched.studentCode,
@@ -414,7 +561,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ),
       students: prev.students.map((st) => {
         if (st.id !== matched.id) return st;
-        const alreadyCheckedIn = st.presence === 'Check-In';
         return {
           ...st,
           presence: 'Check-In',
@@ -423,7 +569,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           notes: nextNote,
           lastStation: station.name,
           lastScanTime: nowClock,
-          presentDays: alreadyCheckedIn ? st.presentDays : Math.min(10, st.presentDays + 1),
+          presentDays: Math.min(10, st.presentDays + 1),
         };
       }),
     }));
@@ -551,7 +697,8 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ...prev,
       students: normalizeStudentsWithAlpha(
         prev.students.map((st) => (st.id === studentId ? { ...st, ...updates } : st)),
-        prev.leaveRequests
+        prev.leaveRequests,
+        prev.bellSchedule.alphaCutoffMin
       ),
     }));
     toast.success('Student profile updated');
@@ -926,6 +1073,8 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (!student) return null;
 
     const approved = input.autoApprove !== false;
+    const nowDate = new Date();
+    const todayKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
     const created: LeaveRequest = {
       id: `lv-${Date.now()}`,
       studentId: student.id,
@@ -935,9 +1084,13 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       classGroup: student.classGroup,
       portraitSeed: student.portraitSeed,
       leaveType: input.leaveType,
+      startDate: todayKey,
+      endDate: todayKey,
       dateRange: input.dateRange.trim() || 'Today',
       days: Math.max(0.5, input.days),
       reason: input.reason.trim() || 'Logged by teacher',
+      attachmentName: input.attachmentName,
+      attachmentUrl: input.attachmentUrl,
       approvalStatus: approved ? 'Approved' : 'Pending',
     };
 
@@ -952,6 +1105,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             checkInTime: '—',
             status:
               input.leaveType === 'Sick Leave' ? ('Sick Leave' as const) : ('Excused' as const),
+            recapStatus: 'Approved' as const,
             notes: `${input.leaveType} approved · ${created.dateRange}`,
           };
         }
@@ -960,7 +1114,11 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return {
         ...prev,
         leaveRequests: nextLeaves,
-        students: normalizeStudentsWithAlpha(nextStudents, nextLeaves),
+        students: normalizeStudentsWithAlpha(
+          nextStudents,
+          nextLeaves,
+          prev.bellSchedule.alphaCutoffMin
+        ),
       };
     });
 
@@ -987,19 +1145,25 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
               targetLeave.leaveType === 'Sick Leave'
                 ? ('Sick Leave' as const)
                 : ('Excused' as const),
+            recapStatus: 'Approved' as const,
             notes: `${targetLeave.leaveType} approved · ${targetLeave.dateRange}`,
           };
         }
         return {
           ...st,
           status: 'Alpha' as const,
+          recapStatus: 'Needs Review' as const,
           notes: 'Leave declined · Marked Alpha',
         };
       });
       return {
         ...prev,
         leaveRequests: nextLeaves,
-        students: normalizeStudentsWithAlpha(nextStudents, nextLeaves),
+        students: normalizeStudentsWithAlpha(
+          nextStudents,
+          nextLeaves,
+          prev.bellSchedule.alphaCutoffMin
+        ),
       };
     });
     toast.success(
@@ -1030,13 +1194,18 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           ...st,
           status:
             matched.leaveType === 'Sick Leave' ? ('Sick Leave' as const) : ('Excused' as const),
+          recapStatus: 'Approved' as const,
           notes: `${matched.leaveType} approved · ${matched.dateRange}`,
         };
       });
       return {
         ...prev,
         leaveRequests: nextLeaves,
-        students: normalizeStudentsWithAlpha(nextStudents, nextLeaves),
+        students: normalizeStudentsWithAlpha(
+          nextStudents,
+          nextLeaves,
+          prev.bellSchedule.alphaCutoffMin
+        ),
       };
     });
 
@@ -1050,7 +1219,11 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return {
         ...prev,
         leaveRequests: nextLeaves,
-        students: normalizeStudentsWithAlpha(prev.students, nextLeaves),
+        students: normalizeStudentsWithAlpha(
+          prev.students,
+          nextLeaves,
+          prev.bellSchedule.alphaCutoffMin
+        ),
       };
     });
     if (target) {
@@ -1061,11 +1234,10 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const updateBellSchedule = (next: BellSchedule, recalculateToday = true) => {
     const cutoffMin = next.startTimeMin + next.graceMinutes;
     const cutoffStr = formatBellCutoffLabel(next);
+    const alphaStr = formatAlphaCutoffLabel(next);
 
-    setState((prev) => ({
-      ...prev,
-      bellSchedule: next,
-      students: recalculateToday
+    setState((prev) => {
+      const updatedStudents = recalculateToday
         ? prev.students.map((st) => {
             if (st.presence !== 'Check-In') return st;
             if (st.status === 'Excused' || st.status === 'Sick Leave') return st;
@@ -1074,20 +1246,30 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             const isLate = mins > cutoffMin;
             return {
               ...st,
-              status: isLate ? 'Late Check-in' : 'Punctual',
+              status: isLate ? ('Late Check-in' as const) : ('Punctual' as const),
               notes: isLate
                 ? `Arrived ${mins - cutoffMin} mins after ${cutoffStr} · ${st.lastStation}`
                 : `On schedule (before ${cutoffStr}) · ${st.lastStation}`,
             };
           })
-        : prev.students,
-    }));
+        : prev.students;
 
-    toast.success(`Bell cutoff set to ${cutoffStr}`, {
+      return {
+        ...prev,
+        bellSchedule: next,
+        students: normalizeStudentsWithAlpha(
+          updatedStudents,
+          prev.leaveRequests,
+          next.alphaCutoffMin
+        ),
+      };
+    });
+
+    toast.success(`Bell ${cutoffStr} · Alpha ${alphaStr}`, {
       description:
         next.graceMinutes > 0
           ? `Includes ${next.graceMinutes}m grace window.`
-          : 'No grace window applied.',
+          : 'School schedule policy updated.',
     });
   };
 
@@ -1116,15 +1298,74 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     toast.success(`Approved ${count} QR-verified student recap${count === 1 ? '' : 's'}`);
   };
 
+  const activeStaff = useMemo(
+    () => state.staff.find((s) => s.id === state.activeStaffId) ?? state.staff[0] ?? SEED_STAFF[0],
+    [state.staff, state.activeStaffId]
+  );
+
+  const setActiveStaffId = (staffId: string) => {
+    const target = state.staff.find((s) => s.id === staffId);
+    if (!target) return;
+    setState((prev) => ({ ...prev, activeStaffId: staffId }));
+    toast.success(`Switched active account to ${target.name}`);
+  };
+
+  const addStaff = (input: AddStaffInput): StaffMember | null => {
+    const cleanName = input.name.trim();
+    const cleanEmail = input.email.trim().toLowerCase();
+    if (!cleanName || !cleanEmail) return null;
+
+    if (state.staff.some((s) => s.email.toLowerCase() === cleanEmail)) {
+      toast.error('A staff member with that email already exists');
+      return null;
+    }
+
+    const newMember: StaffMember = {
+      id: `stf-${Date.now().toString(36)}`,
+      name: cleanName,
+      email: cleanEmail,
+      role: input.role,
+      portraitSeed: state.staff.length + 1,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      staff: [...prev.staff, newMember],
+    }));
+    toast.success(`Added ${newMember.name} (${newMember.role})`);
+    return newMember;
+  };
+
+  const removeStaff = (staffId: string) => {
+    if (state.staff.length <= 1) {
+      toast.error('At least one staff account is required');
+      return;
+    }
+    if (staffId === activeStaff.id) {
+      toast.error('Switch active account before removing this staff member');
+      return;
+    }
+    const target = state.staff.find((s) => s.id === staffId);
+    setState((prev) => ({
+      ...prev,
+      staff: prev.staff.filter((s) => s.id !== staffId),
+    }));
+    if (target) toast.success(`Removed ${target.name}`);
+  };
+
   const resetDemoData = () => {
     setState(defaultState);
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     setUnreadAlertsCount(3);
     toast.success('Demo student attendance reset');
   };
 
   const value = useMemo<AttendanceContextValue>(
     () => ({
+      isAuthenticated,
+      loginStaff,
+      logoutStaff,
       activePage,
       setActivePage,
       globalSearch,
@@ -1135,6 +1376,11 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       events: state.events,
       leaveRequests: state.leaveRequests,
       bellSchedule: state.bellSchedule,
+      staff: state.staff,
+      activeStaff,
+      setActiveStaffId,
+      addStaff,
+      removeStaff,
       scanModalOpen,
       setScanModalOpen,
       addStudentModalOpen,
@@ -1186,9 +1432,11 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       clearUnreadAlerts: () => setUnreadAlertsCount(0),
     }),
     [
+      isAuthenticated,
       activePage,
       globalSearch,
       state,
+      activeStaff,
       scanModalOpen,
       addStudentModalOpen,
       manageClassesModalOpen,

@@ -13,7 +13,8 @@ export type AttendanceStatus =
   | 'Late Check-in'
   | 'Excused'
   | 'Sick Leave'
-  | 'Alpha';
+  | 'Alpha'
+  | 'Awaiting QR';
 
 export type StudentStatus = 'Active' | 'Suspended' | 'Graduated';
 
@@ -32,6 +33,7 @@ export interface SchoolClass {
 export interface BellSchedule {
   startTimeMin: number;
   graceMinutes: number;
+  alphaCutoffMin: number;
 }
 
 export interface Student {
@@ -89,7 +91,8 @@ export interface QrScanEvent {
     | 'Granted'
     | 'Denied - Expired QR'
     | 'Denied - Suspended Account'
-    | 'Denied - Unknown Student';
+    | 'Denied - Unknown Student'
+    | 'Denied - On Approved Leave';
 }
 
 export interface LeaveRequest {
@@ -101,9 +104,13 @@ export interface LeaveRequest {
   classGroup: ClassGroup;
   portraitSeed: number;
   leaveType: 'Excused Leave' | 'Sick Leave' | 'School Activity' | 'Half-Day Pass';
+  startDate?: string; // YYYY-MM-DD
+  endDate?: string;   // YYYY-MM-DD
   dateRange: string;
   days: number;
   reason: string;
+  attachmentName?: string;
+  attachmentUrl?: string;
   approvalStatus: 'Pending' | 'Approved' | 'Declined';
 }
 
@@ -118,4 +125,14 @@ export interface WeekdayRatePoint {
   fullDay: string;
   rate: number;
   highlight?: boolean;
+}
+
+export type StaffRole = 'Admin' | 'Coordinator' | 'Homeroom Teacher' | 'Gate Officer';
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  role: StaffRole;
+  portraitSeed: number;
 }

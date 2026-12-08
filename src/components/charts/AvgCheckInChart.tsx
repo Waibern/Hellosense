@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowDownToLine, BellRing, ChevronDown } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
 import { MONTHLY_TRENDS_30D, MONTHLY_TRENDS_6M } from '@/data/seedData';
-import { formatBellCutoffLabel } from '@/lib/attendanceMetrics';
+import { formatAlphaCutoffLabel, formatBellCutoffLabel } from '@/lib/attendanceMetrics';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
 import { RollingNumber } from '@/components/ui/RollingNumber';
@@ -44,6 +44,14 @@ const START_TIME_OPTIONS = [
 
 const GRACE_OPTIONS = [0, 5, 10, 15];
 
+const ALPHA_CUTOFF_OPTIONS = [
+  { label: '10:00 AM', min: 10 * 60 },
+  { label: '11:00 AM', min: 11 * 60 },
+  { label: '12:00 PM', min: 12 * 60 },
+  { label: '01:00 PM', min: 13 * 60 },
+  { label: '02:00 PM', min: 14 * 60 },
+];
+
 export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
   avgCheckInLabel = '06:53 AM',
   checkedInLabel,
@@ -54,6 +62,9 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
   const [policyOpen, setPolicyOpen] = useState(false);
   const [draftStartMin, setDraftStartMin] = useState<number>(bellSchedule.startTimeMin);
   const [draftGrace, setDraftGrace] = useState<number>(bellSchedule.graceMinutes);
+  const [draftAlphaMin, setDraftAlphaMin] = useState<number>(
+    bellSchedule.alphaCutoffMin ?? 12 * 60
+  );
   const [recalcToday, setRecalcToday] = useState(true);
 
   const data = range === '6m' ? MONTHLY_TRENDS_6M : MONTHLY_TRENDS_30D;
@@ -63,6 +74,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
   const safeIdx = Math.min(activeIndex, data.length - 1);
   const [inTime, inPeriod] = avgCheckInLabel.split(' ');
   const cutoffLabel = formatBellCutoffLabel(bellSchedule);
+  const alphaCutoffLabel = formatAlphaCutoffLabel(bellSchedule);
 
   const svgWidth = 360;
   const svgHeight = 148;
@@ -99,6 +111,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
     if (open) {
       setDraftStartMin(bellSchedule.startTimeMin);
       setDraftGrace(bellSchedule.graceMinutes);
+      setDraftAlphaMin(bellSchedule.alphaCutoffMin ?? 12 * 60);
     }
   };
 
@@ -178,6 +191,27 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                       </Field>
                     </div>
 
+                    <Field>
+                      <FieldLabel>Auto-Alpha Cutoff (No QR / Leave)</FieldLabel>
+                      <Select
+                        value={String(draftAlphaMin)}
+                        onValueChange={(v) => setDraftAlphaMin(Number(v))}
+                      >
+                        <SelectTrigger className="h-8 text-[11.5px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {ALPHA_CUTOFF_OPTIONS.map((opt) => (
+                              <SelectItem key={opt.min} value={String(opt.min)}>
+                                {opt.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
                     <div className="flex items-center justify-between rounded-[12px] border border-border bg-secondary/60 px-2.5 py-2">
                       <span className="text-[11.5px] font-medium text-foreground">
                         Re-evaluate today&apos;s logs
@@ -203,13 +237,17 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                         size="sm"
                         onClick={() => {
                           updateBellSchedule(
-                            { startTimeMin: draftStartMin, graceMinutes: draftGrace },
+                            {
+                              startTimeMin: draftStartMin,
+                              graceMinutes: draftGrace,
+                              alphaCutoffMin: draftAlphaMin,
+                            },
                             recalcToday
                           );
                           setPolicyOpen(false);
                         }}
                       >
-                        Apply Cutoff
+                        Apply Policy
                       </Button>
                     </div>
                   </FieldGroup>
@@ -281,7 +319,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 />
               </div>
               <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
-                Students Checked In · Cutoff {cutoffLabel}
+                Students Checked In · Cutoff {cutoffLabel} · Alpha {alphaCutoffLabel}
               </p>
             </div>
           ) : (

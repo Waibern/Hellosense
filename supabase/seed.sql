@@ -2,25 +2,24 @@
 -- HelloSense Student QR Attendance — Seed Data (matches src/data/seedData.ts)
 -- ============================================================================
 
--- 1. Staff (Homeroom Teachers & Admin from SEED_CLASSES)
+-- 1. Staff (Admin, Coordinator & Homeroom Teachers)
 insert into public.staff (
-  name, email, role, homeroom_class, room, is_active
+  name, email, role, homeroom_class, room, portrait_seed, is_active
 ) values
-  ('School Admin',      'admin@school.edu',          'admin',   null,                 'Main Office', true),
-  ('Ms. Rebecca Miller','rebecca.miller@school.edu', 'teacher', 'Grade 12 · Science', 'Room 301',    true),
-  ('Mr. David Kim',     'david.kim@school.edu',      'teacher', 'Grade 11 · Science', 'Room 204',    true),
-  ('Ms. Clara Hayes',   'clara.hayes@school.edu',    'teacher', 'Grade 11 · Arts',    'Studio 102',  true),
-  ('Mr. Omar Patel',    'omar.patel@school.edu',     'teacher', 'Grade 10 · Science', 'Room 108',    true),
-  ('Ms. Hannah Brooks', 'hannah.brooks@school.edu',  'teacher', 'Grade 12 · Social',  'Room 305',    true)
+  ('Ms. Sarah Jenkins', 'admin@school.edu',         'Admin',            null,                 'Main Office', 3, true),
+  ('David Kim',         'david.kim@school.edu',     'Coordinator',      'Grade 11 · Science', 'Room 204',    2, true),
+  ('Ms. Clara Hayes',   'clara.hayes@school.edu',   'Homeroom Teacher', 'Grade 11 · Arts',    'Studio 102',  4, true),
+  ('Mr. Omar Patel',    'omar.patel@school.edu',    'Homeroom Teacher', 'Grade 10 · Science', 'Room 108',    7, true),
+  ('Ms. Hannah Brooks', 'hannah.brooks@school.edu', 'Homeroom Teacher', 'Grade 12 · Social',  'Room 305',    8, true)
 on conflict (email) do nothing;
 
--- 2. Single School Gate Config
+-- 2. Single School Gate Config (07:00 bell + 12:00 Alpha cutoff)
 insert into public.gate (
   id, station_code, name, zone, location, qr_mode, refresh_interval_sec,
-  direction_mode, status, latency_ms, bell_start_min, bell_grace_min, timezone
+  direction_mode, status, latency_ms, bell_start_min, bell_grace_min, alpha_cutoff_min, timezone
 ) values (
   1, 'MAIN-A1', 'Main Gate QR A1', 'Main Gate', 'North School Entrance',
-  'Dynamic 5s', 5, 'Entry Gate', 'Online', 32, 420, 0, 'Asia/Jakarta'
+  'Dynamic 5s', 5, 'Entry Gate', 'Online', 32, 420, 0, 720, 'Asia/Jakarta'
 )
 on conflict (id) do update set
   station_code = excluded.station_code,
@@ -32,6 +31,7 @@ on conflict (id) do update set
   status = excluded.status,
   bell_start_min = excluded.bell_start_min,
   bell_grace_min = excluded.bell_grace_min,
+  alpha_cutoff_min = excluded.alpha_cutoff_min,
   timezone = excluded.timezone;
 
 -- 3. Students (10 Demo Students)
@@ -66,7 +66,7 @@ select
   v.recap_status
 from (values
   ('STD2026101', 'Check-In', 'Late Check-in', time '07:12:00', 'Arrived 12 mins late · Main Gate QR A1',     'QR Verified'),
-  ('STD2026102', 'Absent',   'Sick Leave',    null,            'Sick leave submitted · Medical note pending', 'Approved'),
+  ('STD2026102', 'Absent',   'Awaiting QR',   null,            'Pending Sick Leave · awaiting review',        'Needs Review'),
   ('STD2026103', 'Check-In', 'Punctual',      time '06:45:00', 'On schedule · Main Gate QR A1',              'QR Verified'),
   ('STD2026104', 'Check-In', 'Excused',       time '06:58:00', 'School debate competition · Afternoon pass',  'Approved'),
   ('STD2026105', 'Check-In', 'Punctual',      time '06:44:00', 'Early QR check-in · Main Gate QR A1',         'QR Verified'),

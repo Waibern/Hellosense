@@ -21,13 +21,15 @@ const FONT_OPTIONS: FontOption[] = [
   { id: 'jakarta', label: 'Plus Jakarta', sample: '06:55 AM · 92%', note: 'Soft rounded' },
 ];
 
-const FONT_STORAGE_KEY = 'hiresense_font_preset_v1';
+const FONT_STORAGE_KEY = 'hellosense_font_preset_v1';
+const LEGACY_FONT_STORAGE_KEY = 'hiresense_font_preset_v1';
 
 export const FontPreviewPill: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [fontId, setFontId] = useState<FontPresetId>(() => {
     try {
-      const saved = localStorage.getItem(FONT_STORAGE_KEY) as FontPresetId | null;
+      const saved = (localStorage.getItem(FONT_STORAGE_KEY) ??
+        localStorage.getItem(LEGACY_FONT_STORAGE_KEY)) as FontPresetId | null;
       if (saved && FONT_OPTIONS.some((o) => o.id === saved)) return saved;
     } catch {
       // Ignore storage errors

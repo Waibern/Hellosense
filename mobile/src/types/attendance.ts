@@ -20,13 +20,13 @@ export interface UserProfile {
   email: string;
   employeeCode: string;
   avatarInitials: string;
+  accountStatus: 'Active' | 'Suspended';
 }
 
 export interface AttendanceRecord {
   date: string; // YYYY-MM-DD
   status: AttendanceStatus;
-  checkInTime?: string; // "08:14 WIB"
-  checkOutTime?: string; // "17:05 WIB"
+  checkInTime?: string; // "06:45 WIB"
   qrLocation?: string;
   qrCodeValue?: string;
   note?: string;
@@ -34,6 +34,8 @@ export interface AttendanceRecord {
 }
 
 export type LeaveType = 'izin' | 'sakit';
+
+export type LeaveApprovalStatus = 'Menunggu' | 'Disetujui' | 'Ditolak';
 
 export interface LeaveRequest {
   id: string;
@@ -43,7 +45,7 @@ export interface LeaveRequest {
   reason: string;
   attachmentName?: string;
   attachmentUri?: string;
-  status: 'Disetujui' | 'Menunggu';
+  status: LeaveApprovalStatus;
   createdAt: string;
 }
 
@@ -81,5 +83,8 @@ export interface ParsedQrPayload {
   valid: boolean;
   location: string;
   code: string;
+  stationId?: string;
+  expiresAt?: string;
+  sig?: string;
   error?: string;
 }

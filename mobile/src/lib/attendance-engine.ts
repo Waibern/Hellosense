@@ -94,13 +94,13 @@ export function isWorkday(dateKey: string, holidays: string[] = []): boolean {
 const STATION_NAME_MAP: Record<string, string> = {
   'st-a1': 'Main Gate QR A1',
   'main-a1': 'Main Gate QR A1',
-  'north-gate': 'North School Entrance',
 };
 
 /** Validate and extract location info from a scanned HelloSense / HireSense QR code. */
 export function parseQrPayload(
   raw: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  options: { requireDynamic?: boolean } = {}
 ): ParsedQrPayload {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -112,15 +112,23 @@ export function parseQrPayload(
     };
   }
 
-  // Format: HELLOSENSE|Lokasi Gerbang|KODE
+  // Format: HELLOSENSE|Lokasi Gerbang|KODE (static poster fallback only)
   if (trimmed.toUpperCase().startsWith('HELLOSENSE|')) {
+    if (options.requireDynamic) {
+      return {
+        valid: false,
+        location: '',
+        code: '',
+        error: 'Gate menggunakan QR dinamis. Pindai QR terbaru di layar gerbang.',
+      };
+    }
     const parts = trimmed.split('|');
     const location = parts[1]?.trim() || 'Main Gate QR A1';
     const code = parts[2]?.trim() || 'MAIN-A1';
-    return { valid: true, location, code };
+    return { valid: true, location, code, stationId: 'st-a1' };
   }
 
-  // Format JSON from Web Gate Display (`hiresense`) or HelloSense JSON
+  // Format JSON from Web Gate Display (`hellosense` / `hiresense`)
   if (trimmed.startsWith('{')) {
     try {
       const obj = JSON.parse(trimmed) as {
@@ -128,11 +136,21 @@ export function parseQrPayload(
         location?: string;
         code?: string;
         station_id?: string;
+        station_code?: string;
         token?: string;
         expires_at?: string;
+        sig?: string;
       };
       const appTag = obj.app?.toLowerCase();
       if (appTag === 'hellosense' || appTag === 'hiresense') {
+        if (options.requireDynamic && !obj.expires_at) {
+          return {
+            valid: false,
+            location: '',
+            code: '',
+            error: 'QR Code tidak memiliki masa berlaku dinamis.',
+          };
+        }
         if (obj.expires_at) {
           const expiresMs = Date.parse(obj.expires_at);
           if (Number.isNaN(expiresMs) || expiresMs < now.getTime()) {
@@ -146,13 +164,29 @@ export function parseQrPayload(
           }
         }
 
-        const stationKey = (obj.station_id || '').toLowerCase();
+        const stationKey = (obj.station_id || obj.station_code || '').toLowerCase();
+        if (stationKey && !STATION_NAME_MAP[stationKey]) {
+          return {
+            valid: false,
+            location: '',
+            code: '',
+            error: 'Station QR ini tidak terdaftar pada Main Gate sekolah.',
+          };
+        }
+
         const location =
           obj.location ||
           STATION_NAME_MAP[stationKey] ||
-          (obj.station_id ? `Gate ${obj.station_id}` : 'Main Gate QR A1');
-        const code = obj.token || obj.code || obj.station_id || 'MAIN-A1';
-        return { valid: true, location, code };
+          'Main Gate QR A1';
+        const code = obj.token || obj.code || obj.station_code || 'MAIN-A1';
+        return {
+          valid: true,
+          location,
+          code,
+          stationId: obj.station_id || 'st-a1',
+          expiresAt: obj.expires_at,
+          sig: obj.sig,
+        };
       }
 
       return {
@@ -171,24 +205,11 @@ export function parseQrPayload(
     }
   }
 
-  // Reject arbitrary unrelated URLs unless explicitly tagged hellosense / hiresense
-  if (
-    (trimmed.startsWith('http://') || trimmed.startsWith('https://')) &&
-    !trimmed.toLowerCase().includes('hellosense') &&
-    !trimmed.toLowerCase().includes('hiresense')
-  ) {
-    return {
-      valid: false,
-      location: '',
-      code: '',
-      error: 'QR Code ini bukan titik presensi HelloSense yang valid.',
-    };
-  }
-
   return {
-    valid: true,
-    location: 'Main Gate QR A1',
-    code: trimmed.slice(0, 24),
+    valid: false,
+    location: '',
+    code: '',
+    error: 'QR Code ini bukan titik presensi HelloSense yang valid.',
   };
 }
 
@@ -204,14 +225,16 @@ export function determineCheckInStatus(
 
 /**
  * Evaluate missed workdays in the current month up to `todayKey` and mark them as `alpha`
- * if there is no existing record and (for today) `now` is past `policy.alphaCutoff`.
+ * if there is no existing record, no active non-declined leave covering that date,
+ * and (for today) `now` is past `policy.alphaCutoff`.
  */
 export function evaluateAlphaRecords(
   existingRecords: AttendanceRecord[],
   now: Date,
   policy: ShiftPolicy = DEFAULT_SHIFT_POLICY,
   holidays: string[] = [],
-  forceCutoffForToday = false
+  forceCutoffForToday = false,
+  leaves: LeaveRequest[] = []
 ): { records: AttendanceRecord[]; newlyMarkedAlphaDates: string[] } {
   const byDate = new Map<string, AttendanceRecord>();
   for (const rec of existingRecords) {
@@ -232,6 +255,14 @@ export function evaluateAlphaRecords(
     const key = formatDateKey(candidate);
     if (!isWorkday(key, holidays)) continue;
     if (byDate.has(key)) continue;
+
+    const hasPendingOrApprovedLeave = leaves.some(
+      (lv) =>
+        lv.status !== 'Ditolak' &&
+        key >= lv.startDate &&
+        key <= lv.endDate
+    );
+    if (hasPendingOrApprovedLeave) continue;
 
     const isToday = key === todayKey;
     if (isToday && !forceCutoffForToday && nowMinutes < cutoffMinutes) {
@@ -255,12 +286,16 @@ export function evaluateAlphaRecords(
   return { records: sorted, newlyMarkedAlphaDates };
 }
 
-/** Apply an approved/submitted Izin or Sakit request across its date range, overriding Alpha. */
+/** Apply an approved Izin or Sakit request across its date range, overriding Alpha. */
 export function applyLeaveToRecords(
   existingRecords: AttendanceRecord[],
   leave: LeaveRequest,
   holidays: string[] = []
 ): AttendanceRecord[] {
+  if (leave.status !== 'Disetujui') {
+    return existingRecords;
+  }
+
   const byDate = new Map<string, AttendanceRecord>();
   for (const rec of existingRecords) {
     byDate.set(rec.date, rec);
@@ -311,4 +346,53 @@ export function computeAttendanceSummary(
   }
 
   return summary;
+}
+
+export type SupabaseLeaveType =
+  | 'Excused Leave'
+  | 'Sick Leave'
+  | 'School Activity'
+  | 'Half-Day Pass';
+export type SupabaseLeaveStatus = 'Pending' | 'Approved' | 'Declined';
+export type SupabaseAttendanceStatus =
+  | 'Punctual'
+  | 'Late Check-in'
+  | 'Excused'
+  | 'Sick Leave'
+  | 'Alpha'
+  | 'Awaiting QR';
+
+export function toSupabaseLeaveType(type: 'izin' | 'sakit'): SupabaseLeaveType {
+  return type === 'sakit' ? 'Sick Leave' : 'Excused Leave';
+}
+
+export function fromSupabaseLeaveType(type: SupabaseLeaveType): 'izin' | 'sakit' {
+  return type === 'Sick Leave' ? 'sakit' : 'izin';
+}
+
+export function fromSupabaseLeaveStatus(
+  status: SupabaseLeaveStatus
+): 'Menunggu' | 'Disetujui' | 'Ditolak' {
+  if (status === 'Approved') return 'Disetujui';
+  if (status === 'Declined') return 'Ditolak';
+  return 'Menunggu';
+}
+
+export function fromSupabaseAttendanceStatus(
+  status: SupabaseAttendanceStatus
+): AttendanceStatus | null {
+  switch (status) {
+    case 'Punctual':
+      return 'hadir';
+    case 'Late Check-in':
+      return 'terlambat';
+    case 'Excused':
+      return 'izin';
+    case 'Sick Leave':
+      return 'sakit';
+    case 'Alpha':
+      return 'alpha';
+    case 'Awaiting QR':
+      return null;
+  }
 }

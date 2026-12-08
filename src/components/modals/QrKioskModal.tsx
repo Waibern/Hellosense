@@ -5,21 +5,12 @@ import { useAttendance } from '@/context/AttendanceContext';
 import { DialogShell } from '@/components/ui/DialogShell';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Field, FieldLabel } from '@/components/ui/field';
 import { QrScanEvent } from '@/types/attendance';
 import { buildStationQrPayload, cn, generateRandomQrToken } from '@/lib/utils';
 
 export const QrKioskModal: React.FC = () => {
   const { kioskOpen, setKioskOpen, students, stations, simulateQrScan } = useAttendance();
-  const [selectedStationId, setSelectedStationId] = useState(stations[0]?.id ?? 'st-a1');
+  const selectedStationId = stations[0]?.id ?? 'st-a1';
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   );
@@ -62,8 +53,14 @@ export const QrKioskModal: React.FC = () => {
 
   const qrPayload = useMemo(() => {
     const expiresAt = new Date(issuedAtMs + intervalTotal * 1000).toISOString();
-    return buildStationQrPayload(activeStation?.id ?? 'st-a1', nonce, expiresAt);
-  }, [activeStation?.id, nonce, issuedAtMs, intervalTotal]);
+    return buildStationQrPayload(
+      activeStation?.id ?? 'st-a1',
+      nonce,
+      expiresAt,
+      activeStation?.name ?? 'Main Gate QR A1',
+      'MAIN-A1'
+    );
+  }, [activeStation?.id, activeStation?.name, nonce, issuedAtMs, intervalTotal]);
 
   const triggerKioskScan = (studentCode: string) => {
     const evt = simulateQrScan({
@@ -185,26 +182,17 @@ export const QrKioskModal: React.FC = () => {
 
         {/* Right Controls & Student Phone Scan Trigger */}
         <div className="flex flex-col justify-between gap-4 md:col-span-6">
-          <Field>
-            <FieldLabel htmlFor="kiosk-station-select">Station Screen Location</FieldLabel>
-            <Select value={selectedStationId} onValueChange={setSelectedStationId}>
-              <SelectTrigger
-                id="kiosk-station-select"
-                className="h-9 w-full rounded-[12px] text-[13px] font-medium"
-              >
-                <SelectValue placeholder="Select station" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {stations.map((st) => (
-                    <SelectItem key={st.id} value={st.id}>
-                      {st.name} · {st.qrMode} ({st.status})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
+          <div className="rounded-[14px] border border-border bg-secondary/60 px-3.5 py-2.5">
+            <p className="text-[11px] font-medium text-muted-foreground">Active School Gate</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold text-foreground">
+                {activeStation?.name ?? 'Main Gate QR A1'}
+              </span>
+              <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#0D8A5A]">
+                {activeStation?.qrMode ?? 'Dynamic 5s'} · {activeStation?.status ?? 'Online'}
+              </span>
+            </div>
+          </div>
 
           <div className="flex-1">
             <div className="mb-2 flex items-center justify-between">

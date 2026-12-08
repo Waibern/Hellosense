@@ -4,6 +4,7 @@ import { ArrowLeft, Calendar, Clock, User } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
+import { HoverUpPage } from '@/components/ui/HoverUpPage';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
 import { useAttendance } from '@/context/AttendanceContext';
 
@@ -24,7 +25,8 @@ export default function ArtikelDetailScreen() {
   }
 
   return (
-    <ScrollView className="flex-1 bg-white" showsVerticalScrollIndicator={false}>
+    <HoverUpPage>
+      <ScrollView className="flex-1 bg-white" showsVerticalScrollIndicator={false}>
       <TopGradientHeader intensity="soft">
         <View className="px-5 pb-3 flex-row items-center gap-3">
           <Pressable
@@ -95,5 +97,6 @@ export default function ArtikelDetailScreen() {
         </View>
       </View>
     </ScrollView>
+    </HoverUpPage>
   );
 }

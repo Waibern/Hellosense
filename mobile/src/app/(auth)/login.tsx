@@ -22,6 +22,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetModal } from '@/components/ui/BottomSheetModal';
 import { Button } from '@/components/ui/Button';
+import { HoverUpPage } from '@/components/ui/HoverUpPage';
 import { Input } from '@/components/ui/Input';
 import { LogoHelloSense } from '@/components/ui/LogoHelloSense';
 import { useAttendance } from '@/context/AttendanceContext';
@@ -30,8 +31,8 @@ const SLIDES = [
   {
     id: 'qr',
     badge: 'QR Attendance System',
-    title: 'Scan QR Masuk & Pulang Sekejap',
-    desc: 'Arahkan kamera ke titik QR gerbang sekolah untuk mencatat kehadiranmu secara real-time.',
+    title: 'Scan QR Masuk Sekejap',
+    desc: 'Arahkan kamera ke titik QR Main Gate sekolah untuk mencatat kehadiranmu secara real-time.',
     colors: ['#1D4ED8', '#3B82F6', '#93C5FD'] as const,
     icon: QrCode,
   },
@@ -81,6 +82,7 @@ export default function LoginScreen() {
   };
 
   return (
+    <HoverUpPage>
     <View className="flex-1 bg-white">
       <LinearGradient
         colors={['#DBEAFE', '#EFF6FF', '#FFFFFF']}
@@ -346,5 +348,6 @@ export default function LoginScreen() {
         />
       </BottomSheetModal>
     </View>
+    </HoverUpPage>
   );
 }

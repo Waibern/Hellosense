@@ -8,10 +8,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'hs-btn-primary text-primary-foreground',
+        solid:
+          'bg-[#166BA8] text-white shadow-[0_1px_2px_rgba(15,23,42,0.08)] hover:bg-[#125A8F]',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-border/70',
         outline:
           'border border-border bg-card text-foreground shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-primary/45 hover:text-primary',
         ghost: 'text-slate-600 hover:bg-secondary hover:text-foreground',
+        link: 'h-auto rounded-none p-0 text-[#166BA8] underline-offset-4 hover:text-[#115587] hover:underline',
         destructive:
           'bg-destructive text-destructive-foreground shadow-[0_4px_12px_rgba(209,59,56,0.22)] hover:brightness-95',
         white:

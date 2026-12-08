@@ -16,10 +16,12 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Avatar } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { useFloatingTabBarClearance } from '@/components/ui/FloatingPillTabBar';
 import { LogoHelloSense } from '@/components/ui/LogoHelloSense';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
 import { useAttendance } from '@/context/AttendanceContext';
 import {
+  formatDateKey,
   formatIndonesianDate,
   formatWibTime,
 } from '@/lib/attendance-engine';
@@ -41,9 +43,12 @@ const MONTH_SHORT_ID = [
 
 export default function HomeScreen() {
   const router = useRouter();
+  const bottomClearance = useFloatingTabBarClearance();
   const {
     user,
+    policy,
     todayRecord,
+    leaves,
     notifications,
     unreadCount,
     summaryThisMonth,
@@ -57,8 +62,15 @@ export default function HomeScreen() {
     return () => clearInterval(id);
   }, []);
 
+  const todayKey = formatDateKey(now);
+  const pendingLeaveToday = leaves.find(
+    (lv) =>
+      lv.status === 'Menunggu' &&
+      todayKey >= lv.startDate &&
+      todayKey <= lv.endDate
+  );
+
   const hasCheckedIn = Boolean(todayRecord?.checkInTime);
-  const hasCheckedOut = Boolean(todayRecord?.checkOutTime);
   const isLeaveToday =
     todayRecord?.status === 'izin' || todayRecord?.status === 'sakit';
   const isAlphaToday = todayRecord?.status === 'alpha';
@@ -67,10 +79,10 @@ export default function HomeScreen() {
     ? `Status: ${todayRecord?.status === 'izin' ? 'Izin' : 'Sakit'}`
     : isAlphaToday
     ? 'Tercatat Alpha Hari Ini'
-    : hasCheckedOut
-    ? 'Presensi Hari Ini Selesai'
+    : pendingLeaveToday
+    ? 'Izin/Sakit Menunggu Persetujuan'
     : hasCheckedIn
-    ? 'Absen Pulang (Scan QR)'
+    ? `Sudah Absen Masuk (${todayRecord?.checkInTime})`
     : 'Absen Masuk';
 
   const quickActions = [
@@ -108,6 +120,7 @@ export default function HomeScreen() {
   return (
     <ScrollView
       className="flex-1 bg-white"
+      contentContainerStyle={{ paddingBottom: bottomClearance }}
       showsVerticalScrollIndicator={false}
       bounces
     >
@@ -169,8 +182,10 @@ export default function HomeScreen() {
             </View>
             <Pressable
               onPress={() => {
-                if (isLeaveToday || isAlphaToday) {
+                if (isLeaveToday || isAlphaToday || pendingLeaveToday) {
                   router.push('/izin-sakit');
+                } else if (hasCheckedIn) {
+                  router.push('/(tabs)/riwayat');
                 } else {
                   router.push('/scanner');
                 }
@@ -194,7 +209,7 @@ export default function HomeScreen() {
       </TopGradientHeader>
 
       {/* Rounded White Body Sheet */}
-      <View className="bg-white rounded-t-[28px] -mt-5 pt-6 px-5 pb-10">
+      <View className="bg-white rounded-t-[28px] -mt-5 pt-6 px-5 pb-4">
         {/* Today's Status / Alpha Alert Strip */}
         <Card className="p-4 mb-6 bg-slate-50/70 border-slate-200/80">
           <View className="flex-row items-center justify-between">
@@ -205,17 +220,21 @@ export default function HomeScreen() {
               <Text className="text-[14.5px] font-semibold text-slate-900 mt-1">
                 {todayRecord
                   ? todayRecord.checkInTime
-                    ? `Masuk ${todayRecord.checkInTime}${
-                        todayRecord.checkOutTime
-                          ? ` • Pulang ${todayRecord.checkOutTime}`
-                          : ''
-                      }`
+                    ? `Masuk ${todayRecord.checkInTime} • ${todayRecord.qrLocation || 'Main Gate QR A1'}`
                     : todayRecord.note || 'Tercatat di sistem'
-                  : 'Belum scan QR hari ini (Batas Alpha 12:00 WIB)'}
+                  : pendingLeaveToday
+                  ? `Pengajuan ${pendingLeaveToday.type === 'izin' ? 'Izin' : 'Sakit'} menunggu persetujuan`
+                  : `Belum scan QR masuk hari ini (Batas Alpha ${policy.alphaCutoff} WIB)`}
               </Text>
             </View>
             {todayRecord ? (
               <StatusBadge status={todayRecord.status} />
+            ) : pendingLeaveToday ? (
+              <View className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200">
+                <Text className="text-[11.5px] font-semibold text-amber-700">
+                  Menunggu
+                </Text>
+              </View>
             ) : (
               <View className="px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE]">
                 <Text className="text-[11.5px] font-semibold text-[#1D4ED8]">

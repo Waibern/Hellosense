@@ -26,6 +26,10 @@ export function formatBellCutoffLabel(bell: BellSchedule): string {
   return formatMinutesAsClock(bell.startTimeMin + bell.graceMinutes);
 }
 
+export function formatAlphaCutoffLabel(bell: BellSchedule): string {
+  return formatMinutesAsClock(bell.alphaCutoffMin ?? 12 * 60);
+}
+
 export function parseClockMinutes(clock: string): number | null {
   const match = clock.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
   if (!match) return null;
@@ -62,49 +66,136 @@ export function computeAverageClockTimes(students: Student[]): {
   };
 }
 
+function formatLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const MONTH_INDEX_MAP: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+export function isLeaveCoveringDate(leave: LeaveRequest, targetDate: Date = new Date()): boolean {
+  const targetKey = formatLocalDateKey(targetDate);
+  if (leave.startDate && leave.endDate) {
+    return targetKey >= leave.startDate && targetKey <= leave.endDate;
+  }
+  const label = leave.dateRange.trim().toLowerCase();
+  if (!label || label.includes('today')) return true;
+
+  const matches = [...label.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s+(\d{1,2})\b/g)];
+  if (matches.length === 0) return true;
+
+  const year = targetDate.getFullYear();
+  const toKey = (mStr: string, dStr: string) =>
+    formatLocalDateKey(new Date(year, MONTH_INDEX_MAP[mStr] ?? targetDate.getMonth(), Number(dStr)));
+
+  const startKey = toKey(matches[0][1], matches[0][2]);
+  const endKey =
+    matches.length > 1 ? toKey(matches[matches.length - 1][1], matches[matches.length - 1][2]) : startKey;
+
+  return targetKey >= startKey && targetKey <= endKey;
+}
+
 /**
  * Resolves a student's attendance status:
- * If a student did not check in (`presence === 'Absent'`) and has no active
- * (Pending or Approved) Sick or Excused (Izin) notice, they receive `Alpha`.
+ * - Checked-in students keep their arrival status (`Punctual` / `Late Check-in` / `Excused`).
+ * - Absent students with an Approved leave covering today get `Sick Leave` or `Excused`.
+ * - Absent students with a Pending leave covering today pause auto-Alpha (`Awaiting QR`).
+ * - Unmarked absent students only receive `Alpha` once current time passes `alphaCutoffMin` (default 12:00);
+ *   prior to that cutoff they show `Awaiting QR`.
  */
 export function resolveStudentAttendanceStatus(
   student: Student,
-  leaveRequests: LeaveRequest[]
+  leaveRequests: LeaveRequest[],
+  alphaCutoffMin = 12 * 60,
+  now: Date = new Date()
 ): AttendanceStatus {
   if (student.presence !== 'Absent') {
-    return student.status === 'Alpha' ? 'Punctual' : student.status;
+    return student.status === 'Alpha' || student.status === 'Awaiting QR'
+      ? 'Punctual'
+      : student.status;
   }
 
-  const activeLeave = leaveRequests.find(
-    (lv) => lv.studentId === student.id && lv.approvalStatus !== 'Declined'
+  const todayLeaves = leaveRequests.filter(
+    (lv) =>
+      lv.studentId === student.id &&
+      lv.approvalStatus !== 'Declined' &&
+      isLeaveCoveringDate(lv, now)
   );
-  if (activeLeave) {
-    return activeLeave.leaveType === 'Sick Leave' ? 'Sick Leave' : 'Excused';
+
+  const approvedLeave = todayLeaves.find((lv) => lv.approvalStatus === 'Approved');
+  if (approvedLeave) {
+    return approvedLeave.leaveType === 'Sick Leave' ? 'Sick Leave' : 'Excused';
+  }
+
+  const pendingLeave = todayLeaves.find((lv) => lv.approvalStatus === 'Pending');
+  if (pendingLeave) {
+    return 'Awaiting QR';
   }
 
   if (student.status === 'Sick Leave' || student.status === 'Excused') {
     if (student.notes.includes('Marked by teacher')) return student.status;
-    const anyLeave = leaveRequests.some((lv) => lv.studentId === student.id);
-    if (!anyLeave) return student.status;
+    const anyTodayLeave = leaveRequests.some(
+      (lv) => lv.studentId === student.id && isLeaveCoveringDate(lv, now)
+    );
+    if (!anyTodayLeave) return student.status;
   }
 
-  return 'Alpha';
+  if (student.status === 'Alpha' && student.notes.includes('Marked by teacher')) {
+    return 'Alpha';
+  }
+
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return nowMinutes >= alphaCutoffMin ? 'Alpha' : 'Awaiting QR';
 }
 
 export function normalizeStudentsWithAlpha(
   students: Student[],
-  leaveRequests: LeaveRequest[]
+  leaveRequests: LeaveRequest[],
+  alphaCutoffMin = 12 * 60,
+  now: Date = new Date()
 ): Student[] {
+  const cutoffLabel = formatMinutesAsClock(alphaCutoffMin);
   return students.map((st) => {
-    const resolved = resolveStudentAttendanceStatus(st, leaveRequests);
-    if (resolved === st.status) return st;
+    const resolved = resolveStudentAttendanceStatus(st, leaveRequests, alphaCutoffMin, now);
+    const pendingLeave =
+      st.presence === 'Absent'
+        ? leaveRequests.find(
+            (lv) =>
+              lv.studentId === st.id &&
+              lv.approvalStatus === 'Pending' &&
+              isLeaveCoveringDate(lv, now)
+          )
+        : undefined;
+
+    const nextNotes =
+      resolved === 'Alpha' && st.status !== 'Alpha'
+        ? `Did not check in before ${cutoffLabel} · No sick or izin notice`
+        : resolved === 'Awaiting QR' && pendingLeave
+        ? `Pending ${pendingLeave.leaveType} · awaiting review`
+        : resolved === 'Awaiting QR' && st.status !== 'Awaiting QR'
+        ? `Awaiting QR check-in (Alpha after ${cutoffLabel})`
+        : st.notes;
+
+    if (resolved === st.status && nextNotes === st.notes) return st;
     return {
       ...st,
       status: resolved,
-      notes:
-        resolved === 'Alpha'
-          ? 'Did not check in · No sick or izin notice'
-          : st.notes,
+      notes: nextNotes,
     };
   });
 }
@@ -243,7 +334,8 @@ export function computeSchoolSnapshot(
   students: Student[],
   leaveRequests: LeaveRequest[],
   stations: QrStation[],
-  events: QrScanEvent[]
+  events: QrScanEvent[],
+  alphaCutoffMin = 12 * 60
 ) {
   const totalStudents = students.length;
   const activeStudents = students.filter((s) => s.accountStatus === 'Active').length;
@@ -252,7 +344,7 @@ export function computeSchoolSnapshot(
   const presentTodayCount = checkedInCount;
   const absentCount = students.filter((s) => s.presence === 'Absent').length;
   const alphaStudentsCount = students.filter(
-    (s) => resolveStudentAttendanceStatus(s, leaveRequests) === 'Alpha'
+    (s) => resolveStudentAttendanceStatus(s, leaveRequests, alphaCutoffMin) === 'Alpha'
   ).length;
   const atSchoolPct = totalStudents ? Math.round((checkedInCount / totalStudents) * 100) : 0;
 
@@ -306,12 +398,13 @@ export interface StudentRiskSignal {
 
 export function computeAtRiskStudents(
   students: Student[],
-  leaveRequests: LeaveRequest[]
+  leaveRequests: LeaveRequest[],
+  alphaCutoffMin = 12 * 60
 ): StudentRiskSignal[] {
   const results: StudentRiskSignal[] = [];
 
   for (const st of students) {
-    const resolved = resolveStudentAttendanceStatus(st, leaveRequests);
+    const resolved = resolveStudentAttendanceStatus(st, leaveRequests, alphaCutoffMin);
     const attendanceRate = Math.min(100, Math.round((st.presentDays / 10) * 100));
     const reasons: string[] = [];
 

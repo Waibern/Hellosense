@@ -2,9 +2,9 @@
 -- HelloSense Student QR Attendance — Full Supabase Schema (6 Simple Tables)
 -- ============================================================================
 -- Tables:
---   1. staff       (admins, teachers & homeroom staff)
+--   1. staff       (admins, coordinators, homeroom teachers & gate officers)
 --   2. students    (student roster + mobile auth link + guardian info)
---   3. gate        (single school gate settings + bell cutoff schedule)
+--   3. gate        (single school gate settings + bell & alpha cutoff schedule)
 --   4. scans       (live log of all QR check-in attempts, granted & denied)
 --   5. attendance  (1 row per student per day for roll call, recap & stats)
 --   6. leaves      (sick, excused, school activity & half-day passes)
@@ -13,17 +13,18 @@
 create extension if not exists pgcrypto;
 
 -- ----------------------------------------------------------------------------
--- 1. STAFF (Admins, Homeroom Teachers & Gate Supervisors)
+-- 1. STAFF (Admins, Coordinators, Homeroom Teachers & Gate Officers)
 -- ----------------------------------------------------------------------------
 create table if not exists public.staff (
   id uuid primary key default gen_random_uuid(),
   auth_user_id uuid unique references auth.users(id) on delete set null,
   name text not null,
   email text not null unique,
-  role text not null default 'teacher'
-    check (role in ('admin', 'teacher', 'supervisor')),
+  role text not null default 'Coordinator'
+    check (role in ('Admin', 'Coordinator', 'Homeroom Teacher', 'Gate Officer')),
   homeroom_class text,                               -- e.g. 'Grade 12 · Science'
   room text,                                         -- e.g. 'Room 301'
+  portrait_seed int not null default 1 check (portrait_seed between 1 and 10),
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -56,7 +57,7 @@ create index if not exists idx_students_class_group on public.students(class_gro
 create index if not exists idx_students_status on public.students(account_status);
 
 -- ----------------------------------------------------------------------------
--- 3. GATE (Single School Gate + Bell Schedule)
+-- 3. GATE (Single School Gate + Bell & Alpha Schedule)
 -- ----------------------------------------------------------------------------
 create table if not exists public.gate (
   id int primary key default 1 check (id = 1),         -- enforces 1 gate row
@@ -74,6 +75,7 @@ create table if not exists public.gate (
   latency_ms int not null default 32,
   bell_start_min int not null default 420,           -- 420 = 07:00 AM
   bell_grace_min int not null default 0,
+  alpha_cutoff_min int not null default 720,         -- 720 = 12:00 PM
   timezone text not null default 'Asia/Jakarta',
   signing_secret text not null default encode(gen_random_bytes(32), 'hex'),
   updated_at timestamptz not null default now()
@@ -98,7 +100,8 @@ create table if not exists public.scans (
       'Granted',
       'Denied - Expired QR',
       'Denied - Suspended Account',
-      'Denied - Unknown Student'
+      'Denied - Unknown Student',
+      'Denied - On Approved Leave'
     )),
   scanned_at timestamptz not null default now()
 );
@@ -115,8 +118,8 @@ create table if not exists public.attendance (
   attendance_date date not null default current_date,
   presence text not null default 'Absent'
     check (presence in ('Check-In', 'Absent')),
-  status text not null default 'Alpha'
-    check (status in ('Punctual', 'Late Check-in', 'Excused', 'Sick Leave', 'Alpha')),
+  status text not null default 'Awaiting QR'
+    check (status in ('Punctual', 'Late Check-in', 'Excused', 'Sick Leave', 'Alpha', 'Awaiting QR')),
   check_in_at timestamptz,
   last_station text not null default 'Main Gate QR A1',
   notes text not null default '',
@@ -145,6 +148,7 @@ create table if not exists public.leaves (
   date_range_label text not null,                    -- e.g. 'Dec 06 – Dec 07'
   days numeric(4, 1) not null default 1 check (days > 0),
   reason text not null,
+  attachment_name text,
   attachment_url text,
   approval_status text not null default 'Pending'
     check (approval_status in ('Pending', 'Approved', 'Declined')),
@@ -201,7 +205,17 @@ security definer
 set search_path = public
 as $$
   select
-    coalesce((auth.jwt() -> 'app_metadata' ->> 'role') in ('admin', 'staff', 'teacher', 'supervisor'), false)
+    coalesce(
+      lower(auth.jwt() -> 'app_metadata' ->> 'role') in (
+        'admin',
+        'coordinator',
+        'homeroom teacher',
+        'gate officer',
+        'staff',
+        'teacher'
+      ),
+      false
+    )
     or exists (
       select 1 from public.staff
       where auth_user_id = auth.uid()
@@ -303,6 +317,8 @@ returns table (
   status text,
   bell_start_min int,
   bell_grace_min int,
+  alpha_cutoff_min int,
+  timezone text,
   scans_today bigint
 )
 language sql
@@ -320,6 +336,8 @@ as $$
     g.status,
     g.bell_start_min,
     g.bell_grace_min,
+    g.alpha_cutoff_min,
+    g.timezone,
     (
       select count(*)
       from public.scans sc
@@ -336,6 +354,19 @@ grant execute on function public.get_gate_status() to authenticated;
 -- ============================================================================
 create or replace view public.today_attendance
 with (security_invoker = true) as
+with gate_clock as (
+  select
+    coalesce((select timezone from public.gate where id = 1), 'Asia/Jakarta') as tz,
+    coalesce((select alpha_cutoff_min from public.gate where id = 1), 720) as alpha_min
+),
+local_ctx as (
+  select
+    (now() at time zone tz)::date as today_date,
+    extract(hour from (now() at time zone tz))::int * 60
+      + extract(minute from (now() at time zone tz))::int as now_min,
+    alpha_min
+  from gate_clock
+)
 select
   s.id,
   s.student_code,
@@ -350,23 +381,45 @@ select
   s.allowed_zones,
   coalesce(a.presence, 'Absent') as presence,
   a.check_in_at,
-  coalesce(a.status, 'Alpha') as status,
-  coalesce(a.notes, 'Not checked in yet') as notes,
+  case
+    when a.id is not null then a.status
+    when pending_lv.id is not null then 'Awaiting QR'
+    when lc.now_min >= lc.alpha_min then 'Alpha'
+    else 'Awaiting QR'
+  end as status,
+  coalesce(
+    a.notes,
+    case
+      when pending_lv.id is not null then format('Pending %s · awaiting review', pending_lv.leave_type)
+      when lc.now_min >= lc.alpha_min then 'Did not check in before cutoff · No leave on file'
+      else 'Awaiting QR check-in'
+    end
+  ) as notes,
   coalesce(a.last_station, 'Main Gate QR A1') as last_station,
   coalesce(a.recap_status, 'Needs Review') as recap_status,
   a.parent_notified_at,
   coalesce(stats.present_days, 0) as present_days,
   coalesce(stats.late_count_month, 0) as late_count_month
 from public.students s
+cross join local_ctx lc
 left join public.attendance a
   on a.student_id = s.id
- and a.attendance_date = (now() at time zone coalesce((select timezone from public.gate where id = 1), 'Asia/Jakarta'))::date
+ and a.attendance_date = lc.today_date
+left join lateral (
+  select l.id, l.leave_type
+  from public.leaves l
+  where l.student_id = s.id
+    and lc.today_date between l.start_date and l.end_date
+    and l.approval_status = 'Pending'
+  order by l.created_at desc
+  limit 1
+) pending_lv on true
 left join lateral (
   select
     count(*) filter (where d.presence = 'Check-In')::int as present_days,
     count(*) filter (
       where d.status = 'Late Check-in'
-        and date_trunc('month', d.attendance_date) = date_trunc('month', current_date)
+        and date_trunc('month', d.attendance_date) = date_trunc('month', lc.today_date)
     )::int as late_count_month
   from public.attendance d
   where d.student_id = s.id
@@ -390,6 +443,8 @@ as $$
 declare
   v_gate public.gate%rowtype;
   v_student public.students%rowtype;
+  v_existing public.attendance%rowtype;
+  v_is_staff boolean := public.is_staff();
   v_clean_code text;
   v_expected_sig text;
   v_now timestamptz := now();
@@ -410,8 +465,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Main Gate QR A1 is currently offline');
   end if;
 
-  -- If called by a logged-in student, use their linked student record
-  if not public.is_staff() then
+  -- If called by a logged-in student, lock identity to their auth_user_id
+  if not v_is_staff then
     select * into v_student from public.students where auth_user_id = auth.uid();
     if not found then
       return jsonb_build_object('ok', false, 'error', 'No student profile linked to this account');
@@ -422,7 +477,23 @@ begin
     select * into v_student from public.students where upper(student_code) = v_clean_code;
   end if;
 
-  -- 1. Validate Dynamic QR Expiry / Signature
+  -- 1. Enforce Dynamic QR expiry & HMAC signature for student scans when not Static Poster
+  if not v_is_staff and v_gate.qr_mode <> 'Static Poster' then
+    if p_qr_expires_at is null or p_qr_nonce is null or p_qr_signature is null then
+      insert into public.scans (
+        student_id, scanned_student_code, student_name,
+        station_code, station_name, zone, direction, scan_method, result
+      ) values (
+        v_student.id, coalesce(nullif(v_clean_code, ''), 'UNKNOWN'),
+        coalesce(v_student.name, 'Unsigned QR Payload'),
+        v_gate.station_code, v_gate.name, v_gate.zone,
+        'Denied', p_scan_method, 'Denied - Expired QR'
+      ) returning id into v_scan_id;
+
+      return jsonb_build_object('ok', false, 'result', 'Denied - Expired QR', 'scan_id', v_scan_id);
+    end if;
+  end if;
+
   if p_qr_expires_at is not null and p_qr_expires_at < v_now then
     insert into public.scans (
       student_id, scanned_student_code, student_name,
@@ -489,7 +560,44 @@ begin
     return jsonb_build_object('ok', false, 'result', 'Denied - Suspended Account', 'scan_id', v_scan_id);
   end if;
 
-  -- 4. Punctual vs Late Check-In calculation (in school local timezone)
+  -- 4. Guard against duplicate check-ins OR check-ins on approved leave
+  select *
+  into v_existing
+  from public.attendance
+  where student_id = v_student.id
+    and attendance_date = v_local_now::date;
+
+  if found and v_existing.presence = 'Check-In' then
+    return jsonb_build_object(
+      'ok', false,
+      'result', 'Already Checked In',
+      'error', format(
+        'Already checked in today (%s)',
+        to_char(v_existing.check_in_at at time zone v_gate.timezone, 'HH12:MI AM')
+      ),
+      'checked_in_at', v_existing.check_in_at
+    );
+  end if;
+
+  if found and v_existing.presence = 'Absent' and v_existing.status in ('Sick Leave', 'Excused') then
+    insert into public.scans (
+      student_id, scanned_student_code, student_name,
+      station_code, station_name, zone, direction, scan_method, result
+    ) values (
+      v_student.id, v_student.student_code, v_student.name,
+      v_gate.station_code, v_gate.name, v_gate.zone,
+      'Denied', p_scan_method, 'Denied - On Approved Leave'
+    ) returning id into v_scan_id;
+
+    return jsonb_build_object(
+      'ok', false,
+      'result', 'Denied - On Approved Leave',
+      'error', format('Today is recorded as approved %s.', v_existing.status),
+      'scan_id', v_scan_id
+    );
+  end if;
+
+  -- 5. Punctual vs Late Check-In calculation (in school local timezone)
   v_cutoff_min := v_gate.bell_start_min + v_gate.bell_grace_min;
   v_now_min := extract(hour from v_local_now)::int * 60 + extract(minute from v_local_now)::int;
 
@@ -518,7 +626,7 @@ begin
   on conflict (student_id, attendance_date) do update set
     presence = 'Check-In',
     status = excluded.status,
-    check_in_at = coalesce(public.attendance.check_in_at, excluded.check_in_at),
+    check_in_at = excluded.check_in_at,
     last_station = excluded.last_station,
     notes = excluded.notes,
     recap_status = 'QR Verified';
@@ -616,7 +724,7 @@ $$;
 grant execute on function public.review_leave(uuid, text) to authenticated;
 
 -- ============================================================================
--- RPC: MARK ALPHA (Run via pg_cron after morning check-in closes)
+-- RPC: MARK ALPHA (Run via pg_cron after alpha_cutoff_min, e.g. 12:00 PM)
 -- ============================================================================
 create or replace function public.mark_alpha(p_date date default null)
 returns int
@@ -625,23 +733,32 @@ security definer
 set search_path = public
 as $$
 declare
+  v_gate public.gate%rowtype;
+  v_local_now timestamp;
   v_target_date date;
+  v_now_min int;
   v_count int;
 begin
-  v_target_date := coalesce(
-    p_date,
-    (now() at time zone coalesce((select timezone from public.gate where id = 1), 'Asia/Jakarta'))::date
-  );
+  select * into v_gate from public.gate where id = 1;
+  v_local_now := now() at time zone coalesce(v_gate.timezone, 'Asia/Jakarta');
+  v_target_date := coalesce(p_date, v_local_now::date);
+  v_now_min := extract(hour from v_local_now)::int * 60 + extract(minute from v_local_now)::int;
+
+  -- For today, wait until alpha_cutoff_min (12:00) before marking Alpha
+  if v_target_date = v_local_now::date and v_now_min < coalesce(v_gate.alpha_cutoff_min, 720) then
+    return 0;
+  end if;
 
   with missing as (
     select
       s.id as student_id,
-      lv.leave_type
+      lv.leave_type,
+      lv.approval_status
     from public.students s
     left join public.attendance a
       on a.student_id = s.id and a.attendance_date = v_target_date
     left join lateral (
-      select l.leave_type
+      select l.leave_type, l.approval_status
       from public.leaves l
       where l.student_id = s.id
         and v_target_date between l.start_date and l.end_date
@@ -661,13 +778,15 @@ begin
       v_target_date,
       'Absent',
       case
-        when m.leave_type = 'Sick Leave' then 'Sick Leave'
-        when m.leave_type is not null then 'Excused'
+        when m.approval_status = 'Approved' and m.leave_type = 'Sick Leave' then 'Sick Leave'
+        when m.approval_status = 'Approved' then 'Excused'
+        when m.approval_status = 'Pending' then 'Awaiting QR'
         else 'Alpha'
       end,
       case
-        when m.leave_type is not null then format('%s on file', m.leave_type)
-        else 'Did not check in · No sick or izin notice'
+        when m.approval_status = 'Approved' then format('%s approved on file', m.leave_type)
+        when m.approval_status = 'Pending' then format('Pending %s · awaiting review', m.leave_type)
+        else 'Did not check in before cutoff · No leave on file'
       end,
       'Needs Review'
     from missing m

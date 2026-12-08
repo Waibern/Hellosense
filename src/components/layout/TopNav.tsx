@@ -6,11 +6,12 @@ import {
   FileCheck2,
   FileSpreadsheet,
   LayoutDashboard,
+  LogOut,
   Menu,
   QrCode,
-  RotateCcw,
   ScanLine,
   Search,
+  Settings,
   ShieldAlert,
   TvMinimalPlay,
   Users,
@@ -19,6 +20,7 @@ import {
 import { useAttendance } from '@/context/AttendanceContext';
 import { NavPage } from '@/types/attendance';
 import { cn } from '@/lib/utils';
+import { SettingsModal } from '@/components/modals/SettingsModal';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import {
   Popover,
@@ -35,7 +37,6 @@ import {
 } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
   InputGroup,
   InputGroupAddon,
@@ -66,15 +67,17 @@ export const TopNav: React.FC = () => {
     setGlobalSearch,
     setScanModalOpen,
     setKioskOpen,
+    activeStaff,
+    logoutStaff,
     events,
     leaveRequests,
     unreadAlertsCount,
     clearUnreadAlerts,
-    resetDemoData,
   } = useAttendance();
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
   const recentAlerts = events.slice(0, 4);
@@ -283,64 +286,37 @@ export const TopNav: React.FC = () => {
                   aria-label="Account and workspace controls"
                   className="apple-press rounded-full transition-transform hover:scale-[1.03]"
                 >
-                  <PortraitAvatar seed={3} name="Rebecca Miller" size="md" verified />
+                  <PortraitAvatar
+                    seed={activeStaff.portraitSeed}
+                    name={activeStaff.name}
+                    size="md"
+                    verified
+                  />
                 </button>
               </PopoverTrigger>
-              <PopoverContent className="w-64 rounded-[22px] p-3">
-                <div className="px-2 pb-2.5">
-                  <p className="text-[13px] font-semibold text-foreground">Rebecca Miller</p>
-                  <p className="text-[12px] text-muted-foreground">Academic Coordinator · Admin</p>
-                </div>
-                <Separator />
-                <div className="mt-2 flex flex-col gap-1">
+              <PopoverContent align="end" className="w-44 rounded-[18px] p-1.5">
+                <div className="flex flex-col gap-0.5">
                   <button
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      setKioskOpen(true);
+                      setSettingsOpen(true);
                     }}
-                    className="apple-press flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-secondary"
+                    className="apple-press flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-secondary"
                   >
-                    <TvMinimalPlay className="size-4 text-primary" />
-                    Launch QR Kiosk Display
+                    <Settings className="size-4 text-muted-foreground" />
+                    Settings
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      setScanModalOpen(true);
+                      logoutStaff();
                     }}
-                    className="apple-press flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-secondary"
+                    className="apple-press flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left text-[13px] font-medium text-destructive transition-colors hover:bg-[#FEF2F2]"
                   >
-                    <ScanLine className="size-4 text-[#0D8A5A]" />
-                    Simulate Mobile QR Scan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      setActivePage('leaves');
-                    }}
-                    className="apple-press flex w-full items-center justify-between gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13px] font-medium text-foreground hover:bg-secondary"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <FileCheck2 className="size-4 text-primary" />
-                      Leave Requests
-                    </span>
-                    {pendingLeavesCount > 0 && (
-                      <Badge variant="softPrimary">{pendingLeavesCount}</Badge>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      resetDemoData();
-                    }}
-                    className="apple-press flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-[13px] font-medium text-destructive hover:bg-[#FEF2F2]"
-                  >
-                    <RotateCcw className="size-4" />
-                    Reset Demo Data
+                    <LogOut className="size-4" />
+                    Logout
                   </button>
                 </div>
               </PopoverContent>
@@ -529,6 +505,9 @@ export const TopNav: React.FC = () => {
           <span>More</span>
         </button>
       </nav>
+
+      {/* Workspace Settings Modal */}
+      <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
     </>
   );
 };

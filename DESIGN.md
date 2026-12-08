@@ -1,5 +1,5 @@
 ---
-name: HireSense QR Attendance
+name: HelloSense QR Attendance
 description: Luminous airy SaaS workforce & QR code scan attendance workspace anchored to soft slate canvas surfaces, floating pill navigation, crisp tabular telemetry, and a cobalt gradient AI insight accent.
 colors:
   cobalt-signal: "#2D73DB"
@@ -179,13 +179,13 @@ components:
     padding: "8px 14px"
 ---
 
-# Design System: HireSense RFID Attendance
+# Design System: HelloSense RFID Attendance
 
 ## Overview
 
 **Creative North Star: "Precision Airlock Daylight"**
 
-HireSense RFID pairs calm editorial clarity with real-time physical access telemetry. Every screen floats pure white bento surfaces over a cool mist canvas (`#F3F5F8`), removing heavy chrome and visual noise so shift supervisors and HR leads can read check-in times, RFID card states, and reader health in seconds.
+HelloSense RFID pairs calm editorial clarity with real-time physical access telemetry. Every screen floats pure white bento surfaces over a cool mist canvas (`#F3F5F8`), removing heavy chrome and visual noise so shift supervisors and HR leads can read check-in times, RFID card states, and reader health in seconds.
 
 Rather than dark cybernetic hardware panels, the workspace relies on generous breathing room, crisp hairline dividers, pill-shaped interactive controls, and tabular numerals. Color is withheld for purposeful signal: semantic status pills (`Punctual`, `Late Check-in`, `Overtime`, `Absent`), active navigation states, and a single saturated cobalt-sky AI Insight surface that anchors attention in the top bento row.
 
@@ -252,7 +252,7 @@ Desktop-first responsive 12-column CSS grid centered within a `1360px` max-width
 
 ## Elevation & Depth
 
-HireSense uses **soft ambient surface separation** rather than heavy drop shadows: cards sit on `#F3F5F8` with a crisp `1px` `#E6EAF0` hairline border and delicate diffused shadows.
+HelloSense uses **soft ambient surface separation** rather than heavy drop shadows: cards sit on `#F3F5F8` with a crisp `1px` `#E6EAF0` hairline border and delicate diffused shadows.
 
 ### Shadow Vocabulary
 - **Card Ambient** (`box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02)`): Default resting lift for white bento containers.

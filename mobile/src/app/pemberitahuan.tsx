@@ -9,6 +9,7 @@ import {
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Card } from '@/components/ui/Card';
+import { HoverUpPage } from '@/components/ui/HoverUpPage';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
 import { useAttendance } from '@/context/AttendanceContext';
 
@@ -22,7 +23,8 @@ export default function PemberitahuanScreen() {
   } = useAttendance();
 
   return (
-    <ScrollView className="flex-1 bg-white" showsVerticalScrollIndicator={false}>
+    <HoverUpPage>
+      <ScrollView className="flex-1 bg-white" showsVerticalScrollIndicator={false}>
       <TopGradientHeader intensity="soft">
         <View className="px-5 pb-4 flex-row items-center justify-between">
           <View className="flex-row items-center gap-3">
@@ -119,5 +121,6 @@ export default function PemberitahuanScreen() {
         })}
       </View>
     </ScrollView>
+    </HoverUpPage>
   );
 }

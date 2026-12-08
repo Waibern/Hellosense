@@ -2,25 +2,30 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  Bell,
   CalendarClock,
   CalendarPlus,
   Check,
   ChevronRight,
+  FileCheck2,
   PanelRightOpen,
   PhoneCall,
-  QrCode,
   ScanLine,
   ShieldAlert,
-  TvMinimalPlay,
   Users,
   X,
 } from 'lucide-react';
 import {
+  Bar,
+  BarChart,
   Cell,
+  LabelList,
   Pie,
   PieChart,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
 import { useAttendance } from '@/context/AttendanceContext';
 import { AvgCheckInChart } from '@/components/charts/AvgCheckInChart';
@@ -63,10 +68,13 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Sheet,
   SheetContent,
@@ -75,20 +83,11 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import { cn } from '@/lib/utils';
+import { cn, formatMinutesToClock } from '@/lib/utils';
 import {
   computeSchoolSnapshot,
   resolveStudentAttendanceStatus,
 } from '@/lib/attendanceMetrics';
-
-const HEATMAP_HOURS = ['6a', '7a', '8a', '9a', '12p', '5p', '6p'];
-const HEATMAP_ROWS = [
-  { day: 'Mon', values: [12, 34, 48, 22, 18, 42, 16] },
-  { day: 'Tue', values: [15, 38, 52, 19, 21, 45, 14] },
-  { day: 'Wed', values: [11, 35, 46, 24, 19, 41, 18] },
-  { day: 'Thu', values: [14, 31, 44, 27, 22, 39, 15] },
-  { day: 'Fri', values: [9, 26, 39, 32, 24, 36, 12] },
-];
 
 export const DashboardPage: React.FC = () => {
   const {
@@ -97,12 +96,11 @@ export const DashboardPage: React.FC = () => {
     stations,
     events,
     leaveRequests,
+    bellSchedule,
     setActivePage,
-    setKioskOpen,
     setAddStudentModalOpen,
     openAddLeaveModal,
     setSelectedStudentId,
-    simulateQrScan,
     markStudentAttendance,
     notifyGuardian,
     toggleStationStatus,
@@ -111,12 +109,11 @@ export const DashboardPage: React.FC = () => {
 
   const [classScope, setClassScope] = useState<string>('all');
   const [activePresenceKey, setActivePresenceKey] = useState<string | null>(null);
-  const [dispatchStudentCode, setDispatchStudentCode] = useState<string>(
-    students[0]?.studentCode ?? 'STD2026101'
+  const primaryGate = stations[0];
+  const cutoffClock = formatMinutesToClock(
+    bellSchedule.startTimeMin + bellSchedule.graceMinutes
   );
-  const [dispatchStationId, setDispatchStationId] = useState<string>(
-    stations.find((s) => s.status === 'Online')?.id ?? stations[0]?.id ?? 'st-a1'
-  );
+  const alphaClock = formatMinutesToClock(bellSchedule.alphaCutoffMin);
 
   useEffect(() => {
     if (classScope !== 'all' && !classes.some((c) => c.name === classScope)) {
@@ -125,11 +122,17 @@ export const DashboardPage: React.FC = () => {
   }, [classes, classScope]);
 
   const snapshot = useMemo(
-    () => computeSchoolSnapshot(students, leaveRequests, stations, events),
-    [students, leaveRequests, stations, events]
+    () =>
+      computeSchoolSnapshot(
+        students,
+        leaveRequests,
+        stations,
+        events,
+        bellSchedule.alphaCutoffMin
+      ),
+    [students, leaveRequests, stations, events, bellSchedule.alphaCutoffMin]
   );
 
-  const onlineStations = stations.filter((s) => s.status !== 'Offline');
   const degradedStations = stations.filter((s) => s.status === 'Degraded');
   const offlineStations = stations.filter((s) => s.status === 'Offline');
   const pendingLeaves = leaveRequests.filter((lv) => lv.approvalStatus === 'Pending');
@@ -137,9 +140,11 @@ export const DashboardPage: React.FC = () => {
   const alphaStudents = useMemo(
     () =>
       students.filter(
-        (s) => resolveStudentAttendanceStatus(s, leaveRequests) === 'Alpha'
+        (s) =>
+          resolveStudentAttendanceStatus(s, leaveRequests, bellSchedule.alphaCutoffMin) ===
+          'Alpha'
       ),
-    [students, leaveRequests]
+    [students, leaveRequests, bellSchedule.alphaCutoffMin]
   );
 
   const scopedStudents = useMemo(() => {
@@ -158,7 +163,11 @@ export const DashboardPage: React.FC = () => {
     };
 
     for (const student of scopedStudents) {
-      const resolved = resolveStudentAttendanceStatus(student, leaveRequests);
+      const resolved = resolveStudentAttendanceStatus(
+        student,
+        leaveRequests,
+        bellSchedule.alphaCutoffMin
+      );
       if (resolved === 'Punctual') counts.attendance += 1;
       else if (resolved === 'Excused') counts.izin += 1;
       else if (resolved === 'Alpha') counts.alpha += 1;
@@ -238,6 +247,7 @@ export const DashboardPage: React.FC = () => {
     return {
       id: cg.id,
       fullName: cg.name,
+      shortLabel: cg.shortLabel,
       name: cg.name,
       members,
       total: members.length,
@@ -246,14 +256,19 @@ export const DashboardPage: React.FC = () => {
     };
   });
 
-  const latestEvent = events[0];
-
-  const heatColor = (val: number) => {
-    if (val >= 44) return 'bg-[#2D73DB] text-white';
-    if (val >= 30) return 'bg-[#63A3F2] text-white';
-    if (val >= 18) return 'bg-[#BFDBFE] text-[#0F172A]';
-    return 'bg-[#F4F6FA] text-[#64748B]';
-  };
+  const presentCount = useMemo(
+    () => students.filter((s) => s.presence === 'Check-In').length,
+    [students]
+  );
+  const lateCount = useMemo(
+    () =>
+      students.filter(
+        (s) =>
+          resolveStudentAttendanceStatus(s, leaveRequests, bellSchedule.alphaCutoffMin) ===
+          'Late Check-in'
+      ).length,
+    [students, leaveRequests, bellSchedule.alphaCutoffMin]
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -277,7 +292,7 @@ export const DashboardPage: React.FC = () => {
               <CardIconHeader icon={<Users className="size-4" />} title="Presence" />
               <Select value={classScope} onValueChange={setClassScope}>
                 <SelectTrigger
-                  className="h-7 w-[132px] px-2.5 text-[11.5px]"
+                  className="h-7 w-auto min-w-[108px] max-w-[136px] shrink-0 whitespace-nowrap px-2.5 text-[11.5px] [&>span]:truncate"
                   aria-label="Filter presence by class"
                 >
                   <SelectValue placeholder="All Classes" />
@@ -402,70 +417,136 @@ export const DashboardPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Row 2: 4 + 4 + 4 Bento Mosaic (Heatmap + Action Accordion + Cobalt Tabs Dispatch) */}
+      {/* Row 2: 4 + 4 + 4 Bento Mosaic (Arrival Volume + Action Queue + Daily Attendance Pulse) */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-        {/* Card A: Weekly QR Scan Arrival Heatmap with shadcn Tooltip */}
-        <Card className="flex flex-col justify-between lg:col-span-4">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardIconHeader
-                icon={<CalendarClock className="size-4" />}
-                title="Peak Arrival Heatmap"
-              />
-              <Badge variant="secondary">Mon – Fri</Badge>
-            </div>
-          </CardHeader>
-
-          <CardContent className="flex flex-col gap-3">
-            <div className="grid grid-cols-8 items-center gap-1.5 text-center text-[11px] font-medium text-[#64748B]">
-              <span />
-              {HEATMAP_HOURS.map((hr) => (
-                <span key={hr}>{hr}</span>
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              {HEATMAP_ROWS.map((row) => (
-                <div key={row.day} className="grid grid-cols-8 items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-[#475569]">{row.day}</span>
-                  {row.values.map((val, colIdx) => (
-                    <Tooltip key={`${row.day}-${HEATMAP_HOURS[colIdx]}`}>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label={`${row.day} ${HEATMAP_HOURS[colIdx]}: ${val} QR scans`}
-                          className={cn(
-                            'flex h-7 w-full items-center justify-center rounded-[6px] text-[10.5px] font-semibold transition-transform hover:scale-105 tabular-nums',
-                            heatColor(val)
-                          )}
-                        >
-                          {val}
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {row.day} {HEATMAP_HOURS[colIdx]} · {val} QR scans
-                      </TooltipContent>
-                    </Tooltip>
-                  ))}
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between pt-1 text-[11px] text-[#64748B]">
-              <span>Quiet</span>
-              <div className="flex items-center gap-1">
-                <span className="size-3 rounded-[6px] bg-[#F4F6FA] border border-[#E6EAF0]" />
-                <span className="size-3 rounded-[6px] bg-[#BFDBFE]" />
-                <span className="size-3 rounded-[6px] bg-[#63A3F2]" />
-                <span className="size-3 rounded-[6px] bg-[#2D73DB]" />
+        {/* Card A: Class Attendance Percentage (shadcn Chart + Table Tabs) */}
+        <Card className="flex flex-col lg:col-span-4">
+          <Tabs defaultValue="chart" className="flex h-full flex-col">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardIconHeader
+                  icon={<CalendarClock className="size-4" />}
+                  title="Class Attendance %"
+                />
+                <TabsList className="h-7 p-0.5">
+                  <TabsTrigger value="chart" className="h-6 px-2.5 text-[11px]">
+                    Chart
+                  </TabsTrigger>
+                  <TabsTrigger value="table" className="h-6 px-2.5 text-[11px]">
+                    Table
+                  </TabsTrigger>
+                </TabsList>
               </div>
-              <span>Peak Rush</span>
-            </div>
-          </CardContent>
+            </CardHeader>
+
+            <CardContent className="flex flex-1 flex-col justify-between gap-3 pt-3">
+              <TabsContent value="chart" className="mt-0 flex flex-1 flex-col justify-between gap-3">
+                <div className="h-[175px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={classStats}
+                      layout="vertical"
+                      margin={{ top: 4, right: 38, left: 0, bottom: 0 }}
+                    >
+                      <XAxis type="number" domain={[0, 100]} hide />
+                      <YAxis
+                        type="category"
+                        dataKey="shortLabel"
+                        axisLine={false}
+                        tickLine={false}
+                        width={68}
+                        tick={{ fontSize: 11.5, fill: '#475569', fontWeight: 500 }}
+                      />
+                      <RechartsTooltip
+                        cursor={{ fill: '#F4F6FA', radius: 6 }}
+                        contentStyle={{
+                          borderRadius: '10px',
+                          border: '1px solid #E6EAF0',
+                          backgroundColor: '#0F172A',
+                          color: '#FFFFFF',
+                          fontSize: '11.5px',
+                          padding: '6px 10px',
+                        }}
+                        itemStyle={{ color: '#FFFFFF' }}
+                        labelStyle={{ color: '#94A3B8', marginBottom: '2px' }}
+                        formatter={(val, _name, props) => {
+                          const row = props?.payload as { present?: number; total?: number };
+                          return [`${val}% (${row?.present ?? 0}/${row?.total ?? 0})`, 'Attendance'];
+                        }}
+                      />
+                      <Bar
+                        dataKey="rate"
+                        fill="#2D73DB"
+                        radius={[0, 6, 6, 0]}
+                        barSize={18}
+                      >
+                        <LabelList
+                          dataKey="rate"
+                          position="right"
+                          formatter={(v: number) => `${v}%`}
+                          style={{ fontSize: 11.5, fill: '#0F172A', fontWeight: 600 }}
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex items-center justify-between text-[11.5px] text-muted-foreground">
+                  <span>School average</span>
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {students.length
+                      ? Math.round(
+                          (students.filter((s) => s.presence !== 'Absent').length / students.length) *
+                            100
+                        )
+                      : 0}
+                    % ({students.filter((s) => s.presence !== 'Absent').length}/{students.length})
+                  </span>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="table" className="mt-0 flex flex-1 flex-col justify-between gap-2">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="py-1.5">Class</TableHead>
+                      <TableHead className="py-1.5 text-right">Present</TableHead>
+                      <TableHead className="py-1.5 text-right">Rate</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {classStats.map((cg) => (
+                      <TableRow key={cg.id}>
+                        <TableCell className="py-2 text-[12px] font-medium text-foreground">
+                          {cg.name}
+                        </TableCell>
+                        <TableCell className="py-2 text-right text-[11.5px] text-muted-foreground tabular-nums">
+                          {cg.present}/{cg.total}
+                        </TableCell>
+                        <TableCell className="py-2 text-right">
+                          <Badge
+                            variant={
+                              cg.rate >= 80
+                                ? 'softSuccess'
+                                : cg.rate >= 60
+                                ? 'warning'
+                                : 'softDestructive'
+                            }
+                            className="tabular-nums"
+                          >
+                            {cg.rate}%
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TabsContent>
+            </CardContent>
+          </Tabs>
         </Card>
 
-        {/* Card B: Action Queue Accordion */}
-        <Card className="flex flex-col justify-between lg:col-span-4">
+        {/* Card B: Action Queue Accordion (anchored naturally under header) */}
+        <Card className="flex flex-col lg:col-span-4">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardIconHeader icon={<AlertTriangle className="size-4" />} title="Action Queue" />
@@ -603,50 +684,52 @@ export const DashboardPage: React.FC = () => {
                 </AccordionContent>
               </AccordionItem>
 
-              <AccordionItem value="gates">
-                <AccordionTrigger>
-                  <span className="flex items-center gap-2">
-                    Station Alerts
-                    <Badge variant="softDestructive">
-                      {offlineStations.length + degradedStations.length}
-                    </Badge>
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent>
-                  <div className="flex flex-col gap-2">
-                    {[...offlineStations, ...degradedStations].slice(0, 2).map((st) => (
-                      <div
-                        key={st.id}
-                        className="flex items-center justify-between gap-2 rounded-[12px] border border-[#E6EAF0] bg-[#F8FAFC] px-3 py-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#0F172A]">{st.name}</p>
-                          <p className="text-[11px] text-[#64748B]">
-                            {st.status === 'Offline' ? 'Offline' : `${st.latencyMs}ms · ${st.qrMode}`}
-                          </p>
+              {offlineStations.length + degradedStations.length > 0 && (
+                <AccordionItem value="gates">
+                  <AccordionTrigger>
+                    <span className="flex items-center gap-2">
+                      Gate Alert
+                      <Badge variant="softDestructive">
+                        {offlineStations.length + degradedStations.length}
+                      </Badge>
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="flex flex-col gap-2">
+                      {[...offlineStations, ...degradedStations].slice(0, 2).map((st) => (
+                        <div
+                          key={st.id}
+                          className="flex items-center justify-between gap-2 rounded-[12px] border border-[#E6EAF0] bg-[#F8FAFC] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[#0F172A]">{st.name}</p>
+                            <p className="text-[11px] text-[#64748B]">
+                              {st.status === 'Offline' ? 'Offline' : `${st.latencyMs}ms · ${st.qrMode}`}
+                            </p>
+                          </div>
+                          {st.status === 'Offline' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => toggleStationStatus(st.id)}
+                            >
+                              Restore
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setActivePage('stations')}
+                            >
+                              Inspect
+                            </Button>
+                          )}
                         </div>
-                        {st.status === 'Offline' ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => toggleStationStatus(st.id)}
-                          >
-                            Restore
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setActivePage('stations')}
-                          >
-                            Inspect
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
+                      ))}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              )}
 
               <AccordionItem value="denied">
                 <AccordionTrigger>
@@ -683,118 +766,86 @@ export const DashboardPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Card C: Cobalt Hero Dispatch with shadcn Tabs */}
+        {/* Card C: Cobalt Hero Daily Attendance Pulse & Bell Policy */}
         <section className="hs-insight-hero flex flex-col justify-between p-5 text-white sm:p-6 lg:col-span-4">
-          <Tabs defaultValue="dispatch" className="relative z-10 flex h-full flex-col justify-between">
+          <Tabs defaultValue="pulse" className="relative z-10 flex h-full flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <QrCode className="size-4 text-white/95" />
-                  <h2 className="text-[14.5px] font-medium tracking-[-0.015em] text-white">QR Dispatch</h2>
+                  <Bell className="size-4 text-white/95" />
+                  <h2 className="text-[14.5px] font-medium tracking-[-0.015em] text-white">
+                    Daily Pulse
+                  </h2>
                 </div>
                 <TabsList className="bg-white/20 text-white/80">
                   <TabsTrigger
-                    value="dispatch"
+                    value="pulse"
                     className="data-[state=active]:bg-white data-[state=active]:text-[#1D4ED8]"
                   >
-                    Scan
+                    Today
                   </TabsTrigger>
                   <TabsTrigger
-                    value="latest"
+                    value="policy"
                     className="data-[state=active]:bg-white data-[state=active]:text-[#1D4ED8]"
                   >
-                    Latest
+                    Policy
                   </TabsTrigger>
                 </TabsList>
               </div>
 
-              <TabsContent value="dispatch" className="mt-4 flex flex-col gap-2.5">
-                <Select value={dispatchStudentCode} onValueChange={setDispatchStudentCode}>
-                  <SelectTrigger
-                    aria-label="Choose student"
-                    className="w-full rounded-[12px] border-white/80 bg-white/95 text-[#0F172A] shadow-xs hover:bg-white"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {students.map((st) => (
-                        <SelectItem key={st.id} value={st.studentCode}>
-                          {st.name} · {st.classGroup}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+              <TabsContent value="pulse" className="mt-4 flex flex-col gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-[12px] border border-white/25 bg-white/15 px-3 py-2.5 backdrop-blur-xs">
+                    <p className="text-[10.5px] font-medium text-white/80">Checked In</p>
+                    <p className="mt-0.5 text-[18px] font-semibold tracking-tight text-white tabular-nums">
+                      {presentCount}
+                    </p>
+                  </div>
+                  <div className="rounded-[12px] border border-white/25 bg-white/15 px-3 py-2.5 backdrop-blur-xs">
+                    <p className="text-[10.5px] font-medium text-white/80">Late</p>
+                    <p className="mt-0.5 text-[18px] font-semibold tracking-tight text-white tabular-nums">
+                      {lateCount}
+                    </p>
+                  </div>
+                  <div className="rounded-[12px] border border-white/25 bg-white/15 px-3 py-2.5 backdrop-blur-xs">
+                    <p className="text-[10.5px] font-medium text-white/80">Alpha</p>
+                    <p className="mt-0.5 text-[18px] font-semibold tracking-tight text-white tabular-nums">
+                      {alphaStudents.length}
+                    </p>
+                  </div>
+                </div>
 
-                <Select value={dispatchStationId} onValueChange={setDispatchStationId}>
-                  <SelectTrigger
-                    aria-label="Choose QR station"
-                    className="w-full rounded-[12px] border-white/80 bg-white/95 text-[#0F172A] shadow-xs hover:bg-white"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {onlineStations.map((st) => (
-                        <SelectItem key={st.id} value={st.id}>
-                          {st.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between gap-2 rounded-[12px] border border-white/25 bg-white/15 px-3 py-2.5 text-[12px] backdrop-blur-xs">
+                  <span className="truncate font-medium text-white">
+                    Pending leave approvals
+                  </span>
+                  <Badge className="shrink-0 bg-white/25 text-white hover:bg-white/30">
+                    {pendingLeaves.length} pending
+                  </Badge>
+                </div>
               </TabsContent>
 
-              <TabsContent value="latest" className="mt-4">
-                <p className="text-[11px] font-medium tracking-wider uppercase text-white/75">
-                  Last Scanned · {latestEvent?.timeLabel}
-                </p>
-                {(() => {
-                  const latestSt = latestEvent?.studentId
-                    ? students.find((s) => s.id === latestEvent.studentId)
-                    : null;
-                  return (
-                    <div
-                      onClick={() => {
-                        if (latestSt) setSelectedStudentId(latestSt.id);
-                      }}
-                      className={cn(
-                        'mt-2.5 flex items-center justify-between gap-3 rounded-[14px] border border-white/25 bg-white/15 p-3 backdrop-blur-xs',
-                        latestSt && 'cursor-pointer transition-colors hover:bg-white/20'
-                      )}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        {latestSt ? (
-                          <PortraitAvatar seed={latestSt.portraitSeed} name={latestSt.name} size="md" />
-                        ) : (
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white">
-                            <ShieldAlert className="size-4" />
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-[14px] font-semibold text-white">
-                            {latestEvent?.studentName}
-                          </p>
-                          <p className="truncate text-[11px] text-white/85">
-                            {latestSt ? latestSt.classGroup : latestEvent?.result}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge
-                        variant={
-                          latestEvent?.result === 'Granted'
-                            ? latestEvent.direction === 'Check-In'
-                              ? 'softSuccess'
-                              : 'secondary'
-                            : 'softDestructive'
-                        }
-                      >
-                        {latestEvent?.result === 'Granted' ? latestEvent.direction : 'Denied'}
-                      </Badge>
-                    </div>
-                  );
-                })()}
+              <TabsContent value="policy" className="mt-4 flex flex-col gap-2">
+                <div className="flex items-center justify-between rounded-[12px] border border-white/25 bg-white/15 px-3 py-2 text-[12px] backdrop-blur-xs">
+                  <span className="text-white/85">Late Bell Cutoff</span>
+                  <span className="font-semibold text-white tabular-nums">
+                    {cutoffClock.time} {cutoffClock.period}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-[12px] border border-white/25 bg-white/15 px-3 py-2 text-[12px] backdrop-blur-xs">
+                  <span className="text-white/85">Auto-Alpha Cutoff</span>
+                  <span className="font-semibold text-white tabular-nums">
+                    {alphaClock.time} {alphaClock.period}
+                  </span>
+                </div>
+                {primaryGate && (
+                  <div className="flex items-center justify-between rounded-[12px] border border-white/25 bg-white/15 px-3 py-2 text-[12px] backdrop-blur-xs">
+                    <span className="truncate text-white/85">{primaryGate.name}</span>
+                    <span className="font-semibold text-[#A7F3D0]">
+                      {primaryGate.status}
+                    </span>
+                  </div>
+                )}
               </TabsContent>
             </div>
 
@@ -802,23 +853,18 @@ export const DashboardPage: React.FC = () => {
               <Button
                 variant="white"
                 className="flex-1 text-[12px] font-semibold"
-                onClick={() =>
-                  simulateQrScan({
-                    studentCode: dispatchStudentCode,
-                    stationId: dispatchStationId,
-                  })
-                }
+                onClick={() => setActivePage('attendance')}
               >
-                Simulate QR Scan
+                Open Attendance
               </Button>
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label="Open QR Kiosk"
-                onClick={() => setKioskOpen(true)}
+                aria-label="Open Leave Requests"
+                onClick={() => setActivePage('leaves')}
                 className="bg-white/20 text-white hover:bg-white/30 hover:text-white"
               >
-                <TvMinimalPlay className="size-4" />
+                <FileCheck2 className="size-4" />
               </Button>
             </div>
           </Tabs>
@@ -848,34 +894,39 @@ export const DashboardPage: React.FC = () => {
                   </SheetHeader>
                   <ScrollArea className="mt-4 flex-1 pr-3">
                     <div className="flex flex-col divide-y divide-[#F1F5F9]">
-                      {events.map((ev) => (
-                        <div key={ev.id} className="flex items-center justify-between gap-3 py-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-[13px] font-semibold text-[#0F172A]">
-                              {ev.studentName}
-                            </p>
-                            <p className="truncate text-[11px] text-[#64748B]">
-                              {ev.stationName} · {ev.studentCode}
-                            </p>
+                      {events.map((ev) => {
+                        const matchedStudent = ev.studentId
+                          ? students.find((s) => s.id === ev.studentId)
+                          : null;
+                        return (
+                          <div key={ev.id} className="flex items-center justify-between gap-3 py-3">
+                            <div className="min-w-0">
+                              <p className="truncate text-[13px] font-semibold text-[#0F172A]">
+                                {ev.studentName}
+                              </p>
+                              <p className="truncate text-[11px] text-[#64748B]">
+                                {matchedStudent ? matchedStudent.classGroup : ev.scanMethod} · {ev.studentCode}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="text-[11px] text-[#64748B] tabular-nums">
+                                {ev.timeLabel}
+                              </span>
+                              <Badge
+                                variant={
+                                  ev.result === 'Granted'
+                                    ? ev.direction === 'Check-In'
+                                      ? 'success'
+                                      : 'secondary'
+                                    : 'destructive'
+                                }
+                              >
+                                {ev.result === 'Granted' ? ev.direction : 'Denied'}
+                              </Badge>
+                            </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            <span className="text-[11px] text-[#64748B] tabular-nums">
-                              {ev.timeLabel}
-                            </span>
-                            <Badge
-                              variant={
-                                ev.result === 'Granted'
-                                  ? ev.direction === 'Check-In'
-                                    ? 'success'
-                                    : 'secondary'
-                                  : 'destructive'
-                              }
-                            >
-                              {ev.result === 'Granted' ? ev.direction : 'Denied'}
-                            </Badge>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </ScrollArea>
                 </SheetContent>
@@ -918,7 +969,7 @@ export const DashboardPage: React.FC = () => {
                             {evt.studentName}
                           </p>
                           <p className="truncate text-[10.5px] font-normal text-[#94A3B8]">
-                            {evt.stationName} · {evt.studentCode}
+                            {matchedStudent ? matchedStudent.classGroup : evt.scanMethod} · {evt.studentCode}
                           </p>
                         </div>
                       </div>

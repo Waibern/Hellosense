@@ -12,6 +12,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { HoverUpPage } from '@/components/ui/HoverUpPage';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
@@ -73,16 +74,17 @@ export default function IzinSakitScreen() {
     setAttachmentName(undefined);
     setAttachmentUri(undefined);
     setSuccessMsg(
-      `Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'} tersimpan! Kalender & riwayat diperbarui.`
+      `Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'} terkirim! Menunggu persetujuan wali kelas/admin.`
     );
   };
 
   return (
-    <ScrollView
-      className="flex-1 bg-white"
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
+    <HoverUpPage>
+      <ScrollView
+        className="flex-1 bg-white"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
       <TopGradientHeader intensity="soft">
         <View className="px-5 pb-4 flex-row items-center gap-3">
           <Pressable
@@ -260,7 +262,16 @@ export default function IzinSakitScreen() {
                     label={lv.type === 'izin' ? 'Izin' : 'Sakit'}
                     tone="blue"
                   />
-                  <Badge label={lv.status} tone="green" />
+                  <Badge
+                    label={lv.status}
+                    tone={
+                      lv.status === 'Disetujui'
+                        ? 'green'
+                        : lv.status === 'Ditolak'
+                        ? 'red'
+                        : 'amber'
+                    }
+                  />
                 </View>
                 <Text className="text-[14.5px] font-semibold text-slate-900">
                   {lv.startDate}
@@ -286,5 +297,6 @@ export default function IzinSakitScreen() {
         </View>
       </View>
     </ScrollView>
+    </HoverUpPage>
   );
 }

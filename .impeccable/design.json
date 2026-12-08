@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-06T20:35:00+07:00",
-  "title": "Design System: HireSense RFID Attendance",
+  "title": "Design System: HelloSense RFID Attendance",
   "extensions": {
     "colorMeta": {
       "cobalt-signal": {
@@ -171,7 +171,7 @@
   ],
   "narrative": {
     "northStar": "Precision Airlock Daylight",
-    "overview": "HireSense RFID pairs calm editorial clarity with real-time physical access telemetry. Every screen floats pure white bento surfaces over a cool mist canvas (#F3F5F8), removing heavy chrome and visual noise so shift supervisors and HR leads can read check-in times, RFID card states, and reader health in seconds.",
+    "overview": "HelloSense RFID pairs calm editorial clarity with real-time physical access telemetry. Every screen floats pure white bento surfaces over a cool mist canvas (#F3F5F8), removing heavy chrome and visual noise so shift supervisors and HR leads can read check-in times, RFID card states, and reader health in seconds.",
     "keyCharacteristics": [
       "Floating pill top navigation with a clean white elevated active pill and zero sidebar clutter.",
       "Asymmetric top telemetry bento grids paired with full-width, generously spaced hairline data tables.",

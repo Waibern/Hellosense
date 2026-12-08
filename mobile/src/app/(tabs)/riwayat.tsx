@@ -10,6 +10,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { StatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { useFloatingTabBarClearance } from '@/components/ui/FloatingPillTabBar';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
 import { useAttendance } from '@/context/AttendanceContext';
 import { formatIndonesianDate } from '@/lib/attendance-engine';
@@ -28,6 +29,7 @@ const FILTERS: { label: string; value: FilterType }[] = [
 
 export default function RiwayatScreen() {
   const router = useRouter();
+  const bottomClearance = useFloatingTabBarClearance();
   const { records, summaryThisMonth } = useAttendance();
   const [filter, setFilter] = useState<FilterType>('semua');
 
@@ -68,7 +70,11 @@ export default function RiwayatScreen() {
   ];
 
   return (
-    <ScrollView className="flex-1 bg-white" showsVerticalScrollIndicator={false}>
+    <ScrollView
+      className="flex-1 bg-white"
+      contentContainerStyle={{ paddingBottom: bottomClearance }}
+      showsVerticalScrollIndicator={false}
+    >
       <TopGradientHeader intensity="soft">
         <View className="px-5 pb-4 flex-row items-center justify-between">
           <View>
@@ -91,7 +97,7 @@ export default function RiwayatScreen() {
         </View>
       </TopGradientHeader>
 
-      <View className="px-5 pb-12">
+      <View className="px-5 pb-4">
         {/* KPI 2x2 Grid */}
         <View className="flex-row flex-wrap justify-between gap-y-3 mb-5">
           {kpiCards.map((item) => (
@@ -168,9 +174,6 @@ export default function RiwayatScreen() {
                     <Clock size={14} color="#2563EB" />
                     <Text className="text-[13px] text-slate-700">
                       Masuk {rec.checkInTime}
-                      {rec.checkOutTime
-                        ? ` • Pulang ${rec.checkOutTime}`
-                        : ''}
                     </Text>
                   </View>
                 ) : null}

@@ -6,15 +6,6 @@ import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { PresencePill } from '@/components/ui/StatusPills';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Field, FieldLabel } from '@/components/ui/field';
 import { cn } from '@/lib/utils';
 
 export const QrScanModal: React.FC = () => {
@@ -27,9 +18,7 @@ export const QrScanModal: React.FC = () => {
   } = useAttendance();
 
   const activeStations = stations.filter((s) => s.status !== 'Offline');
-  const [selectedStationId, setSelectedStationId] = useState<string>(
-    activeStations[0]?.id ?? stations[0]?.id ?? 'st-a1'
-  );
+  const selectedStationId = activeStations[0]?.id ?? stations[0]?.id ?? 'st-a1';
   const [customCode, setCustomCode] = useState('');
   const [pulsingId, setPulsingId] = useState<string | null>(null);
 
@@ -53,26 +42,17 @@ export const QrScanModal: React.FC = () => {
     >
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-3 rounded-[16px] border border-border bg-secondary/60 p-3.5 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="sim-station-select">Target QR Station</FieldLabel>
-            <Select value={selectedStationId} onValueChange={setSelectedStationId}>
-              <SelectTrigger
-                id="sim-station-select"
-                className="h-9 w-full rounded-[12px] text-[13px] font-medium"
-              >
-                <SelectValue placeholder="Select station" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {stations.map((st) => (
-                    <SelectItem key={st.id} value={st.id}>
-                      {st.name} ({st.status})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
+          <div>
+            <span className="mb-1.5 block text-[11px] font-medium text-[#64748B]">
+              School QR Gate
+            </span>
+            <div className="flex h-9 items-center justify-between rounded-[12px] border border-[#E6EAF0] bg-white px-3 text-[13px] font-medium text-[#0F172A]">
+              <span className="truncate">{stations[0]?.name ?? 'Main Gate QR A1'}</span>
+              <span className="rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#2D73DB]">
+                {stations[0]?.status ?? 'Online'}
+              </span>
+            </div>
+          </div>
 
           <div>
             <span className="mb-1.5 block text-[11px] font-medium text-[#64748B]">

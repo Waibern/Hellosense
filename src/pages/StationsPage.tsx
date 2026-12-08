@@ -185,9 +185,11 @@ export const StationsPage: React.FC = () => {
       buildStationQrPayload(
         gate?.id ?? 'st-a1',
         nonce,
-        new Date(issuedAtMs + intervalTotal * 1000).toISOString()
+        new Date(issuedAtMs + intervalTotal * 1000).toISOString(),
+        gate?.name ?? 'Main Gate QR A1',
+        'MAIN-A1'
       ),
-    [gate?.id, nonce, issuedAtMs, intervalTotal]
+    [gate?.id, gate?.name, nonce, issuedAtMs, intervalTotal]
   );
 
   const rotateNow = () => {

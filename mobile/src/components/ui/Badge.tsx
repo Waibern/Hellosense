@@ -89,7 +89,7 @@ export function Badge({
   className,
 }: {
   label: string;
-  tone?: 'blue' | 'slate' | 'red' | 'green';
+  tone?: 'blue' | 'slate' | 'red' | 'green' | 'amber';
   className?: string;
 }) {
   const toneStyles = {
@@ -97,6 +97,7 @@ export function Badge({
     slate: 'bg-slate-100 border-slate-200 text-slate-700',
     red: 'bg-red-50 border-red-200 text-red-700',
     green: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+    amber: 'bg-amber-50 border-amber-200 text-amber-700',
   }[tone];
 
   return (

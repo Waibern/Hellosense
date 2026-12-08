@@ -20,8 +20,8 @@ import {
 import { toast } from 'sonner';
 import { useAttendance } from '@/context/AttendanceContext';
 import { CohortPresenceCard } from '@/components/students/CohortPresenceCard';
-import { GateEligibilityCard } from '@/components/students/GateEligibilityCard';
 import { RosterSpotlightCard } from '@/components/students/RosterSpotlightCard';
+import { RosterStatusCard } from '@/components/students/RosterStatusCard';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogShell } from '@/components/ui/DialogShell';
@@ -184,7 +184,7 @@ export const EmployeesPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `hiresense-student-roster.csv`;
+    a.download = `hellosense-student-roster.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success(`Exported ${filtered.length} student records to CSV`);
@@ -209,14 +209,7 @@ export const EmployeesPage: React.FC = () => {
         </div>
 
         <div className="min-w-0 lg:col-span-3">
-          <GateEligibilityCard
-            totalStudents={students.length}
-            activeStudents={snapshot.activeStudents}
-            suspendedStudents={snapshot.suspendedStudents}
-            pendingLeavesCount={snapshot.pendingLeavesCount}
-            activeStatusFilter={statusFilter}
-            onToggleStatusFilter={setStatusFilter}
-          />
+          <RosterStatusCard students={students} leaveRequests={leaveRequests} />
         </div>
 
         <div className="min-w-0 lg:col-span-3">

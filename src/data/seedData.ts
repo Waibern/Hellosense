@@ -5,6 +5,7 @@ import {
   QrScanEvent,
   QrStation,
   SchoolClass,
+  StaffMember,
   Student,
   WeekdayRatePoint,
 } from '@/types/attendance';
@@ -12,6 +13,7 @@ import {
 export const DEFAULT_BELL_SCHEDULE: BellSchedule = {
   startTimeMin: 7 * 60,
   graceMinutes: 0,
+  alphaCutoffMin: 12 * 60,
 };
 
 export const SEED_CLASSES: SchoolClass[] = [
@@ -19,7 +21,7 @@ export const SEED_CLASSES: SchoolClass[] = [
     id: 'cls-12-sci',
     name: 'Grade 12 · Science',
     shortLabel: '12·Sci',
-    homeroomTeacher: 'Ms. Rebecca Miller',
+    homeroomTeacher: 'Ms. Sarah Jenkins',
     room: 'Room 301',
   },
   {
@@ -289,19 +291,6 @@ export const SEED_STATIONS: QrStation[] = [
     scansToday: 248,
     directionMode: 'Entry Gate',
   },
-  {
-    id: 'st-b2',
-    name: 'Homeroom 12·Sci QR',
-    zone: 'Room 301',
-    location: 'Academic Wing · 3F',
-    qrMode: 'Dynamic 5s',
-    refreshIntervalSec: 10,
-    scanSuccessRate: 98.9,
-    status: 'Online',
-    latencyMs: 28,
-    scansToday: 44,
-    directionMode: 'Entry Gate',
-  },
 ];
 
 export const SEED_EVENTS: QrScanEvent[] = [
@@ -422,8 +411,10 @@ export const SEED_LEAVE_REQUESTS: LeaveRequest[] = [
     classGroup: 'Grade 11 · Science',
     portraitSeed: 2,
     leaveType: 'Sick Leave',
-    dateRange: 'Dec 06 – Dec 07',
-    days: 2,
+    startDate: '2026-12-06',
+    endDate: '2026-12-08',
+    dateRange: 'Dec 06 – Dec 08',
+    days: 3,
     reason: 'Fever & doctor rest note submitted by parent',
     approvalStatus: 'Pending',
   },
@@ -436,6 +427,8 @@ export const SEED_LEAVE_REQUESTS: LeaveRequest[] = [
     classGroup: 'Grade 11 · Arts',
     portraitSeed: 6,
     leaveType: 'Sick Leave',
+    startDate: '2026-12-03',
+    endDate: '2026-12-03',
     dateRange: 'Dec 03',
     days: 1,
     reason: 'Dental appointment & recovery',
@@ -450,7 +443,9 @@ export const SEED_LEAVE_REQUESTS: LeaveRequest[] = [
     classGroup: 'Grade 11 · Arts',
     portraitSeed: 4,
     leaveType: 'School Activity',
-    dateRange: 'Dec 07 (Afternoon)',
+    startDate: '2026-12-08',
+    endDate: '2026-12-08',
+    dateRange: 'Dec 08 (Afternoon)',
     days: 0.5,
     reason: 'Inter-school debate competition',
     approvalStatus: 'Pending',
@@ -483,4 +478,21 @@ export const WEEKDAY_ON_TIME: WeekdayRatePoint[] = [
   { day: 'F', fullDay: 'Friday', rate: 96, highlight: true },
   { day: 'S', fullDay: 'Saturday', rate: 88 },
   { day: 'S', fullDay: 'Sunday', rate: 82 },
+];
+
+export const SEED_STAFF: StaffMember[] = [
+  {
+    id: 'stf-1',
+    name: 'Ms. Sarah Jenkins',
+    email: 'admin@school.edu',
+    role: 'Admin',
+    portraitSeed: 3,
+  },
+  {
+    id: 'stf-2',
+    name: 'David Kim',
+    email: 'david.kim@school.edu',
+    role: 'Coordinator',
+    portraitSeed: 2,
+  },
 ];

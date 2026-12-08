@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { format, isAfter, isSameDay, startOfDay } from 'date-fns';
+import { format, isAfter, isSameDay, startOfDay, subDays } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import {
   Calendar as CalendarIcon,
@@ -75,8 +75,6 @@ import { AttendanceStatus, ClassGroup, Student } from '@/types/attendance';
 type HistoryTab = 'today' | 'absent' | 'leave';
 type DatePickerMode = 'single' | 'range';
 
-const DEMO_TODAY = new Date(2026, 11, 7);
-
 const STATUS_FILTER_OPTIONS: Array<'All' | AttendanceStatus> = [
   'All',
   'Punctual',
@@ -84,6 +82,7 @@ const STATUS_FILTER_OPTIONS: Array<'All' | AttendanceStatus> = [
   'Excused',
   'Sick Leave',
   'Alpha',
+  'Awaiting QR',
 ];
 
 const QUICK_ROLL_CALL: Array<{ status: AttendanceStatus; short: string }> = [
@@ -97,10 +96,11 @@ const QUICK_ROLL_CALL: Array<{ status: AttendanceStatus; short: string }> = [
 function buildHistoricalStudentsForDate(
   students: Student[],
   targetDate: Date,
+  todayRef: Date,
   cutoffMin: number
 ): Student[] {
   const dayStart = startOfDay(targetDate);
-  const todayStart = startOfDay(DEMO_TODAY);
+  const todayStart = startOfDay(todayRef);
   if (isAfter(dayStart, todayStart)) return [];
   if (isSameDay(dayStart, todayStart)) return students;
 
@@ -108,6 +108,23 @@ function buildHistoricalStudentsForDate(
   const daySeed = dayStart.getDate() + dayStart.getMonth() * 31;
 
   return students.map((st, idx) => {
+    // Match Mobile history consistency for Maria Moore (STD2026101)
+    if (st.studentCode === 'STD2026101') {
+      const isLatePast = idx === 0 && dayStart.getDate() % 4 === 0;
+      const clockLabel = isLatePast ? '07:12 AM' : '06:45 AM';
+      const mins = parseClockMinutes(clockLabel) ?? 405;
+      const isLate = mins > cutoffMin;
+      return {
+        ...st,
+        presence: 'Check-In',
+        checkInTime: clockLabel,
+        status: isLate ? 'Late Check-in' : 'Punctual',
+        notes: isLate
+          ? `Arrived ${mins - cutoffMin} mins late on ${dateTag} · Main Gate QR A1`
+          : `Verified QR check-in on ${dateTag} · Main Gate QR A1`,
+      };
+    }
+
     const hash = (daySeed * 7 + idx * 13) % 19;
     const isAbsentDay =
       st.accountStatus === 'Suspended' || hash === 0 || (st.lateCountMonth >= 2 && hash === 5);
@@ -162,15 +179,20 @@ export const AttendancePage: React.FC = () => {
     updateLeaveStatus,
   } = useAttendance();
 
+  const todayDate = useMemo(() => startOfDay(new Date()), []);
+
   const [activeTab, setActiveTab] = useState<HistoryTab>('today');
   const [viewAll, setViewAll] = useState(false);
   const [rollCallMode, setRollCallMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [pickerMode, setPickerMode] = useState<DatePickerMode>('single');
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(DEMO_TODAY);
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(2026, 11, 1),
-    to: DEMO_TODAY,
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(() => startOfDay(new Date()));
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
+    const now = startOfDay(new Date());
+    return {
+      from: new Date(now.getFullYear(), now.getMonth(), 1),
+      to: now,
+    };
   });
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [classFilter, setClassFilter] = useState<'All' | ClassGroup>('All');
@@ -188,24 +210,31 @@ export const AttendancePage: React.FC = () => {
   const cutoffMin = bellSchedule.startTimeMin + bellSchedule.graceMinutes;
 
   const snapshot = useMemo(
-    () => computeSchoolSnapshot(students, leaveRequests, stations, []),
-    [students, leaveRequests, stations]
+    () =>
+      computeSchoolSnapshot(
+        students,
+        leaveRequests,
+        stations,
+        [],
+        bellSchedule.alphaCutoffMin
+      ),
+    [students, leaveRequests, stations, bellSchedule.alphaCutoffMin]
   );
 
   const isViewingToday =
-    pickerMode === 'single' && (!selectedDate || isSameDay(selectedDate, DEMO_TODAY));
+    pickerMode === 'single' && (!selectedDate || isSameDay(selectedDate, todayDate));
 
   const dateLabel = useMemo(() => {
     if (pickerMode === 'single') {
       if (!selectedDate) return 'Select date';
-      return isSameDay(selectedDate, DEMO_TODAY)
+      return isSameDay(selectedDate, todayDate)
         ? `Today · ${format(selectedDate, 'dd MMM')}`
         : format(selectedDate, 'dd MMM yyyy');
     }
     if (!dateRange?.from) return 'Select range';
     if (!dateRange.to) return format(dateRange.from, 'dd MMM yyyy');
     return `${format(dateRange.from, 'dd MMM')} – ${format(dateRange.to, 'dd MMM')}`;
-  }, [pickerMode, selectedDate, dateRange]);
+  }, [pickerMode, selectedDate, dateRange, todayDate]);
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
@@ -221,19 +250,24 @@ export const AttendancePage: React.FC = () => {
     setClassFilter('All');
     setStatusFilter('All');
     setPickerMode('single');
-    setSelectedDate(DEMO_TODAY);
+    setSelectedDate(todayDate);
   };
 
   const scopedDateStudents = useMemo(() => {
     if (pickerMode === 'single') {
-      return buildHistoricalStudentsForDate(students, selectedDate ?? DEMO_TODAY, cutoffMin);
+      return buildHistoricalStudentsForDate(
+        students,
+        selectedDate ?? todayDate,
+        todayDate,
+        cutoffMin
+      );
     }
-    const start = dateRange?.from ? startOfDay(dateRange.from) : startOfDay(DEMO_TODAY);
+    const start = dateRange?.from ? startOfDay(dateRange.from) : todayDate;
     const end = dateRange?.to ? startOfDay(dateRange.to) : start;
-    if (isAfter(start, startOfDay(DEMO_TODAY))) return [];
-    const effectiveEnd = isAfter(end, startOfDay(DEMO_TODAY)) ? startOfDay(DEMO_TODAY) : end;
-    return buildHistoricalStudentsForDate(students, effectiveEnd, cutoffMin);
-  }, [students, pickerMode, selectedDate, dateRange, cutoffMin]);
+    if (isAfter(start, todayDate)) return [];
+    const effectiveEnd = isAfter(end, todayDate) ? todayDate : end;
+    return buildHistoricalStudentsForDate(students, effectiveEnd, todayDate, cutoffMin);
+  }, [students, pickerMode, selectedDate, dateRange, todayDate, cutoffMin]);
 
   const filteredStudents = useMemo(() => {
     const q = (searchQuery || globalSearch).trim().toLowerCase();
@@ -494,7 +528,7 @@ export const AttendancePage: React.FC = () => {
                       size="sm"
                       onClick={() => {
                         setPickerMode('single');
-                        setSelectedDate(DEMO_TODAY);
+                        setSelectedDate(todayDate);
                         setCalendarOpen(false);
                       }}
                       className="h-7 px-2.5 text-[11px]"
@@ -507,7 +541,7 @@ export const AttendancePage: React.FC = () => {
                       size="sm"
                       onClick={() => {
                         setPickerMode('single');
-                        setSelectedDate(new Date(2026, 11, 6));
+                        setSelectedDate(subDays(todayDate, 1));
                         setCalendarOpen(false);
                       }}
                       className="h-7 px-2.5 text-[11px]"
@@ -521,7 +555,7 @@ export const AttendancePage: React.FC = () => {
                   <Calendar
                     mode="single"
                     selected={selectedDate}
-                    defaultMonth={selectedDate ?? DEMO_TODAY}
+                    defaultMonth={selectedDate ?? todayDate}
                     onSelect={(day) => {
                       if (day) {
                         setSelectedDate(day);
@@ -533,7 +567,7 @@ export const AttendancePage: React.FC = () => {
                   <Calendar
                     mode="range"
                     selected={dateRange}
-                    defaultMonth={dateRange?.from ?? DEMO_TODAY}
+                    defaultMonth={dateRange?.from ?? todayDate}
                     onSelect={(range) => setDateRange(range)}
                   />
                 )}
