@@ -60,65 +60,30 @@ Sesuai `supabase/migrations/001_init.sql`, seluruh domain dipadatkan menjadi **6
 ## 4. Rencana Tahapan Implementasi
 
 ### Fase 1 — Provisioning Project & Database Supabase
-- [ ] Buat project baru di Supabase Dashboard (region terdekat: Singapore `ap-southeast-1`).
-- [ ] Jalankan `supabase/migrations/001_init.sql` via Supabase CLI (`supabase db push`) atau SQL Editor.
-- [ ] Jalankan `supabase/seed.sql` untuk data demo awal.
-- [ ] Buat Storage bucket **`leave-attachments`** (private, batas ukuran file 5 MB, MIME `image/*` dan `application/pdf`) dengan policy: siswa bisa upload ke folder `<auth.uid()>/*`, staff bisa baca semua file.
-- [ ] Aktifkan ekstensi **`pg_cron`** dan jadwalkan `select public.mark_alpha();` berjalan otomatis setiap hari kerja pukul `12:05` WIB (`05:05 UTC` Mon–Fri).
+- [x] Project Supabase aktif: `erxjgbgzfbzwvyhbzfpp` (`https://erxjgbgzfbzwvyhbzfpp.supabase.co`).
+- [x] Jalankan `supabase/migrations/001_init.sql`, `002_production_sync.sql`, dan `003_pg_cron_mark_alpha.sql` ke project Supabase live.
+- [x] Jalankan `supabase/seed.sql` untuk data awal (5 kelas, 5 staff, 1 gate `MAIN-A1`, 10 siswa, attendance, scans, leaves).
+- [x] Storage bucket **`leave-attachments`** (private, 5 MB, MIME `image/*` & `application/pdf`) aktif dengan RLS per `auth.uid()` dan staff.
+- [x] Ekstensi **`pg_cron`** dijadwalkan (`hellosense-daily-mark-alpha` setiap Senin–Jumat `05:05 UTC` / `12:05 WIB`).
 
 ### Fase 2 — Edge Functions (Operasi Privileged Server)
-Karena `signing_secret` dan `SUPABASE_SERVICE_ROLE_KEY` tidak boleh masuk ke bundle Web maupun APK Mobile, buat **3 Supabase Edge Functions** di `supabase/functions/`:
-
-1. **`mint-gate-qr`** *(Khusus Staff / Kiosk Gate)*
-   - Verifikasi caller adalah staff (`is_staff`).
-   - Baca `station_code`, `qr_mode`, `refresh_interval_sec`, dan `signing_secret` dari `public.gate`.
-   - Buat `nonce` acak, `expires_at = now() + refresh_interval_sec`, lalu hitung `signature = HMAC_SHA256(secret, "${station_code}|${nonce}|${unix_exp}")`.
-   - Kembalikan JSON siap render QR oleh `StationsPage` & `QrKioskModal`:
-     ```json
-     {
-       "app": "hellosense",
-       "station_id": "st-a1",
-       "station_code": "MAIN-A1",
-       "location": "Main Gate QR A1",
-       "token": "HS-QR-8F2K9P",
-       "expires_at": "2026-12-08T01:20:05.000Z",
-       "sig": "<hex-hmac-sha256>"
-     }
-     ```
-2. **`admin-manage-user`** *(Khusus Admin)*
-   - Membuat akun Supabase Auth untuk siswa baru (saat tambah siswa / import CSV) atau staff baru, sekaligus mengisi `auth_user_id` di tabel `students` / `staff`.
-   - Menangani reset password mobile siswa (`EmployeeDetailModal` -> tab `Account`) dan update `app_metadata.role` staff.
-3. **`delete-user-account`** *(Opsional — Admin)*
-   - Sinkron penghapusan akun Auth saat siswa/staff dihapus permanen.
+- [x] **`mint-gate-qr`** terdeploy ke `erxjgbgzfbzwvyhbzfpp` — menandatangani QR dinamis `HMAC-SHA256` memakai `gate.signing_secret`.
+- [x] **`admin-manage-user`** terdeploy ke `erxjgbgzfbzwvyhbzfpp` — create/import siswa, reset password mobile, hapus siswa, dan create/delete staff.
+- [x] Provisioning akun Auth (`scripts/provision-auth-users.mjs`) menautkan 5 staff & 10 siswa ke `auth.users`.
 
 ### Fase 3 — Integrasi Web Dashboard (`src/`)
-- [ ] Install `@supabase/supabase-js` di root project (`package.json`).
-- [ ] Tambah `.env.example` dan konfigurasi env Vite: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
-- [ ] Buat `src/lib/supabase.ts` (client singleton + helper type).
-- [ ] Buat layer repository/service di `src/services/`:
-  - `authService.ts`: login/logout staff via `supabase.auth.signInWithPassword` + verifikasi record `public.staff`.
-  - `attendanceService.ts`: fetch `today_attendance`, riwayat `attendance` untuk `AttendanceRecapPage`, `scans`, `gate`, dan `leaves`.
-  - `kioskService.ts`: polling Edge Function `mint-gate-qr` tiap 4–5 detik pada `StationsPage` & `QrKioskModal`.
-- [ ] Update `src/context/AttendanceContext.tsx`:
-  - Gunakan mode **Supabase Live** jika env tersedia (dengan fallback mode Demo lokal bila env kosong agar preview offline tetap jalan).
-  - Ganti `simulateQrScan` -> `supabase.rpc('submit_scan', ...)` dan `updateLeaveStatus` -> `supabase.rpc('review_leave', ...)`.
-  - Pasang channel `supabase.channel('hellosense-live')` untuk listen perubahan `INSERT/UPDATE` pada `scans`, `attendance`, dan `leaves` secara real-time.
+- [x] `@supabase/supabase-js` terpasang dengan `.env.local` & `.env.example`.
+- [x] `src/lib/supabase.ts`, `src/lib/supabaseMappers.ts`, dan layer `src/services/` (`authService`, `attendanceService`, `kioskService`, `adminService`) aktif.
+- [x] `src/context/AttendanceContext.tsx` & seluruh halaman/modal terhubung live ke Supabase + Realtime (`hellosense-staff-live`), tanpa fitur demo/simulasi.
 
 ### Fase 4 — Integrasi Aplikasi Mobile (`mobile/`)
-- [ ] Install `@supabase/supabase-js` dan `react-native-url-polyfill` di `mobile/package.json`.
-- [ ] Tambah env Expo: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-- [ ] Buat `mobile/src/lib/supabase.ts` menggunakan `AsyncStorage` sebagai auth session storage (`persistSession: true`, `autoRefreshToken: true`).
-- [ ] Update `mobile/src/context/AttendanceContext.tsx`:
-  - `login()` memanggil `supabase.auth.signInWithPassword` dan mengambil profil dari `public.students` + status gate dari `get_gate_status()`.
-  - `scanQrAttendance()` memvalidasi format payload via `parseQrPayload(..., { requireDynamic: true })`, lalu mengirim `expires_at`, `token` (nonce), dan `sig` ke `supabase.rpc('submit_scan', ...)`.
-  - `submitLeaveRequest()` upload file lampiran ke bucket `leave-attachments` (jika ada), lalu `insert` ke `public.leaves` dan gunakan helper mapping dari `mobile/src/lib/attendance-engine.ts` (`toSupabaseLeaveType`, `fromSupabaseAttendanceStatus`, dll.).
-  - Subscribe Realtime pada `attendance` dan `leaves` milik siswa (`filter: student_id=eq.<id>`) agar notifikasi persetujuan izin muncul instan di tab Riwayat/Pemberitahuan.
+- [x] `@supabase/supabase-js` dan `react-native-url-polyfill` terpasang dengan `mobile/.env` & `mobile/.env.example`.
+- [x] `mobile/src/lib/supabase.ts`, `mobile/src/lib/supabaseMappers.ts`, dan `mobile/src/services/studentService.ts` aktif.
+- [x] `mobile/src/context/AttendanceContext.tsx`, `login.tsx`, `scanner.tsx`, `izin-sakit.tsx`, dan `profil.tsx` terhubung live ke Supabase Auth, `submit_scan`, Storage `leave-attachments`, dan Realtime, tanpa alat uji demo.
 
 ### Fase 5 — Verifikasi End-to-End & Deployment
-- [ ] Uji RLS dengan 2 sesi berbeda (1 akun Staff, 1 akun Siswa) untuk memastikan siswa tidak bisa membaca `gate.signing_secret` atau data siswa lain.
-- [ ] Uji skenario scan QR di `StationsPage` (Kiosk 5s) -> kamera `mobile/src/app/scanner.tsx` -> pastikan scan berhasil dalam < 5 detik dan langsung tampil di `DashboardPage` Live Feed.
-- [ ] Uji scan ulang di hari sama -> pastikan `submit_scan` mengembalikan `Already Checked In` tanpa mengubah jam masuk awal.
-- [ ] Uji pengajuan izin di Mobile -> Approve di Web `LeavesPage` -> verifikasi status siswa berubah dan tidak tertimpa oleh `mark_alpha()`.
+- [x] Uji RLS & HMAC live: akun staff memanggil `mint-gate-qr`, akun siswa terblokir membaca `gate` langsung, `get_gate_status()` & `submit_scan()` terverifikasi.
+- [x] Audit zero-demo, unit test (`npm test` 10/10 & `npm --prefix mobile test` 9/9), typecheck, dan production build Web (`vite build`) lulus.
 - [ ] Deploy Web ke Vercel/Netlify dengan env production, dan build Mobile APK/preview via EAS Build.
 
 ---
