@@ -4,6 +4,9 @@
 
 <h1 align="center">HelloSense</h1>
 
+HelloSense adalah platform presensi siswa berbasis QR Code dinamis dengan aplikasi mobile siswa dan juga dashboard untuk mengelola dari guru
+
+
 <p align="center">
   <img src="https://img.shields.io/badge/React-20232A?logo=react&amp;logoColor=61DAFB" alt="React">
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript">
@@ -14,8 +17,6 @@
   <img src="https://img.shields.io/badge/Supabase-3FCF8E?logo=supabase&amp;logoColor=white" alt="Supabase">
   <img src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&amp;logoColor=white" alt="PostgreSQL">
 </p>
-
-HelloSense adalah platform presensi siswa berbasis QR Code dinamis dengan aplikasi mobile siswa (Android, iOS, dan Web) serta dashboard web untuk admin, koordinator, wali kelas, dan petugas gerbang. Proyek ini berisi dashboard web React + Vite, aplikasi mobile Expo / React Native, migrasi skema PostgreSQL, serta Supabase Edge Functions.
 
 ## Demo & Unduh aplikasi
 
