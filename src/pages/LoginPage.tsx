@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   Mail,
+  Sparkles,
   X,
 } from 'lucide-react';
 import dashboardPreview from '@/assets/dashboard-ipad-preview.png';
@@ -59,7 +60,7 @@ const HelloSenseLogoMark: React.FC<{ className?: string }> = ({ className = 'siz
 );
 
 export const LoginPage: React.FC = () => {
-  const { loginStaff, sendPasswordReset } = useAttendance();
+  const { loginStaff, loginDemo, sendPasswordReset } = useAttendance();
   const reducedMotion = Boolean(useReducedMotion());
 
   const [email, setEmail] = useState('');
@@ -306,6 +307,18 @@ export const LoginPage: React.FC = () => {
                 className="mt-1.5 h-[42px] w-full rounded-[8px] text-[13.5px] font-medium"
               >
                 {submitting ? 'Signing in...' : 'Log in'}
+              </Button>
+
+              {/* One-click Demo UI Preview Button */}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitting}
+                onClick={loginDemo}
+                className="h-[42px] w-full rounded-[8px] border-[#D1D5DB] bg-white text-[13.5px] font-medium text-[#1F2937] hover:bg-[#F9FAFB]"
+              >
+                <Sparkles className="size-4 text-[#166BA8]" aria-hidden="true" />
+                <span>Masuk (Demo)</span>
               </Button>
             </FieldGroup>
           </form>

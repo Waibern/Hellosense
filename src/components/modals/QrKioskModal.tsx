@@ -6,10 +6,11 @@ import { DialogShell } from '@/components/ui/DialogShell';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { Badge } from '@/components/ui/badge';
 import { mintGateQrPayload } from '@/services/kioskService';
+import { buildDemoQrPayload } from '@/data/demoDataset';
 import { cn } from '@/lib/utils';
 
 export const QrKioskModal: React.FC = () => {
-  const { kioskOpen, setKioskOpen, students, stations, events } = useAttendance();
+  const { kioskOpen, setKioskOpen, students, stations, events, isDemoMode } = useAttendance();
   const activeStation = stations[0];
   const isOnline = activeStation?.status !== 'Offline';
   const isDynamic = activeStation?.qrMode !== 'Static Poster';
@@ -28,6 +29,13 @@ export const QrKioskModal: React.FC = () => {
       setQrPayload('');
       return;
     }
+    if (isDemoMode) {
+      const demo = buildDemoQrPayload(activeStation);
+      setNonce(demo.token);
+      setQrPayload(JSON.stringify(demo));
+      setMintError(null);
+      return;
+    }
     try {
       const signed = await mintGateQrPayload();
       setNonce(signed.token);
@@ -37,7 +45,7 @@ export const QrKioskModal: React.FC = () => {
       setQrPayload('');
       setMintError(err instanceof Error ? err.message : 'Unable to sign gate QR');
     }
-  }, [kioskOpen, isOnline]);
+  }, [kioskOpen, isOnline, isDemoMode, activeStation]);
 
   useEffect(() => {
     if (!kioskOpen) return;

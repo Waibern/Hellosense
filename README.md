@@ -17,11 +17,10 @@
 
 HelloSense adalah platform presensi siswa berbasis QR Code dinamis dengan aplikasi mobile siswa (Android, iOS, dan Web) serta dashboard web untuk admin, koordinator, wali kelas, dan petugas gerbang. Proyek ini berisi dashboard web React + Vite, aplikasi mobile Expo / React Native, migrasi skema PostgreSQL, serta Supabase Edge Functions.
 
-## Unduh aplikasi Android
+## Demo & Unduh aplikasi
 
-Unduh berkas APK rilis terbaru langsung dari halaman GitHub Releases:
-
-- [HelloSense.apk (v1.0.0)](https://github.com/Waibern/Hellosense/releases/latest/download/HelloSense.apk) — atau lihat daftar rilis di [GitHub Releases](https://github.com/Waibern/Hellosense/releases)
+- **Demo UI Dashboard Web (GitHub Pages)**: [https://waibern.github.io/Hellosense/](https://waibern.github.io/Hellosense/) — klik **Masuk (Demo)** di halaman login untuk mencoba seluruh antarmuka tanpa akun.
+- **Aplikasi Android (APK)**: [HelloSense.apk (v1.0.0)](https://github.com/Waibern/Hellosense/releases/latest/download/HelloSense.apk) — atau lihat daftar rilis di [GitHub Releases](https://github.com/Waibern/Hellosense/releases).
 
 ## Fitur
 
