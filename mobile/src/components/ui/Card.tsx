@@ -1,22 +1,23 @@
 import React from 'react';
-import { Text, View, type TextProps, type ViewProps } from 'react-native';
+import { Platform, Text, View, type TextProps, type ViewProps } from 'react-native';
 import { cn } from '@/lib/utils';
 
 export function Card({ className, style, ...props }: ViewProps) {
   return (
     <View
       className={cn(
-        'rounded-3xl bg-white border border-slate-200/80',
+        'rounded-3xl bg-white border border-slate-200',
         className
       )}
       style={[
-        {
-          shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.05,
-          shadowRadius: 12,
-          elevation: 2,
-        },
+        Platform.OS === 'android'
+          ? null
+          : {
+              shadowColor: '#0F172A',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.05,
+              shadowRadius: 12,
+            },
         style,
       ]}
       {...props}

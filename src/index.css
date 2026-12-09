@@ -119,6 +119,7 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
+    overflow-y: scroll;
     scrollbar-gutter: stable;
   }
 
@@ -135,8 +136,11 @@
     caret-color: var(--primary);
     width: 100%;
     max-width: 100%;
-    overflow-x: clip;
     overscroll-behavior-x: none;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   @media (pointer: coarse) {

@@ -5,20 +5,32 @@ import {
   CalendarPlus,
   Check,
   CheckCheck,
+  CheckCircle2,
   ClipboardCheck,
   Download,
   FileText,
-  HeartPulse,
   MoreHorizontal,
   PhoneCall,
-  PlaneTakeoff,
   Search,
   Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  Cell,
+  LabelList,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { toast } from 'sonner';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { getSignedLeaveAttachmentUrl } from '@/services/attendanceService';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +42,7 @@ import {
   CardHeader,
 } from '@/components/ui/card';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
+import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,7 +65,6 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
-import { Progress } from '@/components/ui/progress';
 import {
   Select,
   SelectContent,
@@ -77,6 +89,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { computeSchoolSnapshot } from '@/lib/attendanceMetrics';
 import { LeaveRequest } from '@/types/attendance';
@@ -130,12 +143,14 @@ export const LeavesPage: React.FC = () => {
     setSelectedStudentId,
     notifyGuardian,
   } = useAttendance();
+  const { tr } = useLanguage();
 
   const [approvalFilter, setApprovalFilter] = useState<ApprovalFilter>('All');
   const [typeFilter, setTypeFilter] = useState<LeaveTypeFilter>('All');
   const [classFilter, setClassFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [inspectingLeaveId, setInspectingLeaveId] = useState<string | null>(null);
+  const [hoveredType, setHoveredType] = useState<LeaveRequest['leaveType'] | null>(null);
 
   const snapshot = useMemo(
     () => computeSchoolSnapshot(students, leaveRequests, stations, events),
@@ -150,6 +165,10 @@ export const LeavesPage: React.FC = () => {
     const excused = leaveRequests.filter((l) => l.leaveType === 'Excused Leave').length;
     const activity = leaveRequests.filter((l) => l.leaveType === 'School Activity').length;
     const halfDay = leaveRequests.filter((l) => l.leaveType === 'Half-Day Pass').length;
+    const sumDays = (type: LeaveRequest['leaveType']) =>
+      leaveRequests
+        .filter((l) => l.leaveType === type && l.approvalStatus !== 'Declined')
+        .reduce((sum, l) => sum + l.days, 0);
     const totalDays = leaveRequests
       .filter((l) => l.approvalStatus !== 'Declined')
       .reduce((sum, l) => sum + l.days, 0);
@@ -166,10 +185,87 @@ export const LeavesPage: React.FC = () => {
       excused,
       activity,
       halfDay,
+      sickDays: sumDays('Sick Leave'),
+      excusedDays: sumDays('Excused Leave'),
+      activityDays: sumDays('School Activity'),
+      halfDayDays: sumDays('Half-Day Pass'),
       totalDays,
       reviewedRate,
     };
   }, [leaveRequests]);
+
+  const categoryItems = useMemo(
+    () => [
+      {
+        type: 'Sick Leave' as const,
+        label: tr('Sick Leave', 'Izin Sakit'),
+        count: counts.sick,
+        color: '#D13B38',
+        dotClass: 'bg-[#D13B38]',
+      },
+      {
+        type: 'Excused Leave' as const,
+        label: tr('Excused Leave', 'Izin Orang Tua'),
+        count: counts.excused,
+        color: '#2D73DB',
+        dotClass: 'bg-[#2D73DB]',
+      },
+      {
+        type: 'School Activity' as const,
+        label: tr('School Activity', 'Kegiatan Sekolah'),
+        count: counts.activity,
+        color: '#0D8A5A',
+        dotClass: 'bg-[#0D8A5A]',
+      },
+      {
+        type: 'Half-Day Pass' as const,
+        label: tr('Half-Day Pass', 'Izin Setengah Hari'),
+        count: counts.halfDay,
+        color: '#CA8A04',
+        dotClass: 'bg-[#CA8A04]',
+      },
+    ],
+    [counts, tr]
+  );
+
+  const donutData = useMemo(() => {
+    const active = categoryItems.filter((item) => item.count > 0);
+    if (active.length === 0) {
+      return [{ type: 'empty' as const, label: tr('No leaves', 'Kosong'), count: 1, color: '#E6EAF0' }];
+    }
+    return active;
+  }, [categoryItems, tr]);
+
+  const focusedCategory = useMemo(() => {
+    const targetType = hoveredType ?? (typeFilter !== 'All' ? typeFilter : null);
+    return targetType ? categoryItems.find((c) => c.type === targetType) ?? null : null;
+  }, [hoveredType, typeFilter, categoryItems]);
+
+  const nextPendingLeave = useMemo(
+    () => leaveRequests.find((l) => l.approvalStatus === 'Pending') ?? null,
+    [leaveRequests]
+  );
+
+  const latestReviewedLeave = useMemo(
+    () => leaveRequests.find((l) => l.approvalStatus !== 'Pending') ?? null,
+    [leaveRequests]
+  );
+
+  const classBreakdown = useMemo(
+    () =>
+      classes
+        .map((cls) => {
+          const matching = leaveRequests.filter((lv) => lv.classGroup === cls.name);
+          return {
+            id: cls.id,
+            name: cls.name,
+            shortLabel: cls.shortLabel,
+            count: matching.length,
+          };
+        })
+        .sort((a, b) => b.count - a.count),
+    [classes, leaveRequests]
+  );
 
   const unexcusedAlphaStudents = useMemo(
     () =>
@@ -262,38 +358,121 @@ export const LeavesPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Apple Bento Summary Row */}
+      {/* Top Bento Summary Row */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-        {/* Hero Cobalt Card: Pending Approval Queue */}
-        <section className="hs-insight-hero flex flex-col justify-between p-6 text-white lg:col-span-4">
-          <div className="relative z-10 flex flex-col gap-3">
+        {/* Left Cobalt Card: Leave Approvals */}
+        <Card className="hs-insight-hero flex flex-col justify-between border-0 text-white shadow-none lg:col-span-4">
+          <CardHeader className="relative z-10 pb-0">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ClipboardCheck className="size-4" />
-                <span className="text-[14.5px] font-medium">Leave Approvals</span>
+                <ClipboardCheck className="size-4 shrink-0" />
+                <span className="text-[14.5px] font-medium">
+                  {tr('Leave Approvals', 'Persetujuan Izin')}
+                </span>
               </div>
-              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums backdrop-blur-xs">
-                {leaveRequests.length} Total
-              </span>
+              <Badge className="border border-white/25 bg-[#1D4ED8]/35 text-white backdrop-blur-xs tabular-nums">
+                {leaveRequests.length} {tr('Total', 'Total')}
+              </Badge>
             </div>
+          </CardHeader>
 
-            <div className="mt-1 flex items-baseline gap-2.5">
-              <span className="apple-display text-[38px] font-normal tabular-nums">
-                {counts.pending}
-              </span>
-              <span className="text-[13px] font-medium text-white/90">
-                Pending {counts.pending === 1 ? 'Request' : 'Requests'}
-              </span>
-            </div>
+          <CardContent className="relative z-10 flex flex-1 flex-col justify-between gap-4 pt-4">
+            {counts.pending > 0 ? (
+              <div className="flex items-baseline gap-2.5">
+                <span className="apple-display text-[38px] font-normal text-white tabular-nums">
+                  {counts.pending}
+                </span>
+                <div className="flex flex-col">
+                  <span className="text-[13px] font-semibold text-white">
+                    {tr('Pending Review', 'Menunggu Persetujuan')}
+                  </span>
+                  <span className="text-[11px] text-white/95 tabular-nums">
+                    {counts.approved} {tr('approved', 'disetujui')} · {counts.declined}{' '}
+                    {tr('declined', 'ditolak')}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-white/30 bg-[#1D4ED8]/35 text-white">
+                  <CheckCircle2 className="size-5" />
+                </span>
+                <div className="flex flex-col">
+                  <span className="text-[15px] font-semibold text-white">
+                    {tr('All Caught Up', 'Semua Sudah Ditinjau')}
+                  </span>
+                  <span className="text-[11.5px] text-white/95 tabular-nums">
+                    {counts.approved} {tr('approved', 'disetujui')} · {counts.declined}{' '}
+                    {tr('declined', 'ditolak')}
+                  </span>
+                </div>
+              </div>
+            )}
 
-            <p className="text-[12.5px] leading-relaxed text-white/90">
-              {counts.pending > 0
-                ? `${counts.pending} student leave notice${counts.pending === 1 ? '' : 's'} awaiting homeroom or coordinator sign-off.`
-                : 'All submitted sick notes and excused passes have been reviewed.'}
-            </p>
-          </div>
+            {nextPendingLeave ? (
+              <div className="flex items-center justify-between gap-3 rounded-[14px] border border-white/30 bg-[#1D4ED8]/28 p-3 backdrop-blur-xs">
+                <button
+                  type="button"
+                  onClick={() => setInspectingLeaveId(nextPendingLeave.id)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                >
+                  <PortraitAvatar
+                    seed={nextPendingLeave.portraitSeed}
+                    gender={nextPendingLeave.gender}
+                    name={nextPendingLeave.studentName}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[12.5px] font-semibold text-white">
+                      {nextPendingLeave.studentName}
+                    </p>
+                    <p className="truncate text-[11px] text-white/95">
+                      {nextPendingLeave.leaveType} · {nextPendingLeave.dateRange}
+                    </p>
+                  </div>
+                </button>
+                <Button
+                  type="button"
+                  variant="white"
+                  size="sm"
+                  onClick={() => updateLeaveStatus(nextPendingLeave.id, 'Approved')}
+                  aria-label={`Approve ${nextPendingLeave.studentName}`}
+                  className="h-7 px-2.5 text-[11px] font-semibold text-[#1D4ED8]"
+                >
+                  <Check data-icon="inline-start" />
+                  {tr('Approve', 'Setujui')}
+                </Button>
+              </div>
+            ) : latestReviewedLeave ? (
+              <button
+                type="button"
+                onClick={() => setInspectingLeaveId(latestReviewedLeave.id)}
+                className="flex w-full items-center justify-between gap-3 rounded-[14px] border border-white/30 bg-[#1D4ED8]/28 p-3 text-left transition-colors hover:bg-[#1D4ED8]/40"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <PortraitAvatar
+                    seed={latestReviewedLeave.portraitSeed}
+                    gender={latestReviewedLeave.gender}
+                    name={latestReviewedLeave.studentName}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-[12.5px] font-semibold text-white">
+                      {latestReviewedLeave.studentName}
+                    </p>
+                    <p className="truncate text-[11px] text-white/95">
+                      {latestReviewedLeave.leaveType} · {latestReviewedLeave.dateRange}
+                    </p>
+                  </div>
+                </div>
+                <Badge className="shrink-0 border border-white/25 bg-[#1D4ED8]/35 text-white">
+                  {latestReviewedLeave.approvalStatus}
+                </Badge>
+              </button>
+            ) : null}
+          </CardContent>
 
-          <div className="relative z-10 mt-5 flex flex-wrap items-center gap-2">
+          <CardFooter className="relative z-10 flex flex-wrap items-center gap-2 pt-3">
             <Button
               type="button"
               variant="white"
@@ -302,130 +481,274 @@ export const LeavesPage: React.FC = () => {
               className="font-semibold text-[#1D4ED8]"
             >
               <CalendarPlus data-icon="inline-start" />
-              Record Leave
+              {tr('Record Leave', 'Catat Izin')}
             </Button>
 
-            {counts.pending > 0 && (
+            {counts.pending > 0 ? (
               <Button
                 type="button"
                 size="sm"
                 onClick={approveAllPendingLeaves}
-                className="border border-white/30 bg-white/15 text-white shadow-none backdrop-blur-xs hover:bg-white/25"
+                className="border border-white/30 bg-[#1D4ED8]/35 text-white shadow-none backdrop-blur-xs hover:bg-[#1D4ED8]/50"
               >
                 <CheckCheck data-icon="inline-start" />
-                Approve All ({counts.pending})
+                {tr('Approve All', 'Setujui Semua')} ({counts.pending})
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setApprovalFilter((prev) => (prev === 'Approved' ? 'All' : 'Approved'))
+                }
+                className="border border-white/30 bg-[#1D4ED8]/35 text-white hover:bg-[#1D4ED8]/50 hover:text-white"
+              >
+                {approvalFilter === 'Approved'
+                  ? tr('Show All', 'Semua Status')
+                  : tr('View Approved', 'Lihat Disetujui')}
               </Button>
             )}
-          </div>
-        </section>
+          </CardFooter>
+        </Card>
 
-        {/* Breakdown Bento Card */}
+        {/* Right White Card: Clean Donut + Filter List (shadcn Card + Tabs + Chart) */}
         <Card className="flex flex-col justify-between lg:col-span-8">
-          <CardHeader>
-            <CardIconHeader
-              icon={<CalendarCheck2 />}
-              title="Leave & Permission Overview"
-              subtitle="Student sick notes, parent-submitted excuses, and school activity passes synced with daily attendance."
-              rightSlot={
-                <Badge variant="softPrimary" className="tabular-nums">
-                  {counts.totalDays} active leave days
-                </Badge>
-              }
-            />
-          </CardHeader>
-
-          <CardContent className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <button
-                type="button"
-                onClick={() =>
-                  setTypeFilter((prev) => (prev === 'Sick Leave' ? 'All' : 'Sick Leave'))
+          <Tabs defaultValue="type" className="flex flex-1 flex-col justify-between">
+            <CardHeader>
+              <CardIconHeader
+                icon={<CalendarCheck2 />}
+                title={tr('Leave & Permission Overview', 'Ringkasan Izin & Sakit')}
+                subtitle={tr(
+                  'Select any category or class to filter the requests table below.',
+                  'Klik kategori atau kelas di bawah untuk memfilter daftar izin.'
+                )}
+                rightSlot={
+                  <TabsList aria-label={tr('Overview view mode', 'Tampilan ringkasan')}>
+                    <TabsTrigger value="type">{tr('By Type', 'Per Jenis')}</TabsTrigger>
+                    <TabsTrigger value="class">{tr('By Class', 'Per Kelas')}</TabsTrigger>
+                  </TabsList>
                 }
-                className="apple-press flex flex-col gap-1 rounded-[16px] border border-border bg-secondary/50 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-card"
-              >
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="text-[11.5px] font-medium">Sick Leave</span>
-                  <HeartPulse className="size-3.5 text-[#D13B38]" />
-                </div>
-                <span className="apple-display text-[24px] font-medium text-foreground tabular-nums">
-                  {counts.sick}
-                </span>
-                <span className="text-[11px] text-muted-foreground">Medical &amp; rest notes</span>
-              </button>
+              />
+            </CardHeader>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setTypeFilter((prev) => (prev === 'Excused Leave' ? 'All' : 'Excused Leave'))
-                }
-                className="apple-press flex flex-col gap-1 rounded-[16px] border border-border bg-secondary/50 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-card"
-              >
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="text-[11.5px] font-medium">Excused Leave</span>
-                  <FileText className="size-3.5 text-[#2D73DB]" />
-                </div>
-                <span className="apple-display text-[24px] font-medium text-foreground tabular-nums">
-                  {counts.excused}
-                </span>
-                <span className="text-[11px] text-muted-foreground">Parent-approved izin</span>
-              </button>
+            <CardContent className="pt-4">
+              <TabsContent value="type" className="mt-0">
+                <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
+                  {/* Donut Chart Breakdown */}
+                  <div className="flex items-center justify-center md:col-span-5">
+                    <div className="relative size-[160px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={donutData}
+                            dataKey="count"
+                            nameKey="label"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={50}
+                            outerRadius={72}
+                            paddingAngle={donutData.length > 1 ? 4 : 0}
+                            stroke="none"
+                            isAnimationActive={false}
+                            onMouseEnter={(_, idx) => {
+                              const slice = donutData[idx];
+                              if (slice && slice.type !== 'empty') {
+                                setHoveredType(slice.type);
+                              }
+                            }}
+                            onMouseLeave={() => setHoveredType(null)}
+                            onClick={(_, idx) => {
+                              const slice = donutData[idx];
+                              if (slice && slice.type !== 'empty') {
+                                setTypeFilter((prev) =>
+                                  prev === slice.type ? 'All' : slice.type
+                                );
+                              }
+                            }}
+                          >
+                            {donutData.map((entry) => {
+                              const activeType =
+                                hoveredType ?? (typeFilter !== 'All' ? typeFilter : null);
+                              const dimmed = activeType !== null && activeType !== entry.type;
+                              return (
+                                <Cell
+                                  key={entry.type}
+                                  fill={entry.color}
+                                  fillOpacity={dimmed ? 0.28 : 1}
+                                  className="cursor-pointer transition-opacity duration-150"
+                                />
+                              );
+                            })}
+                          </Pie>
+                          <RechartsTooltip
+                            formatter={(value, name) => [
+                              `${value} ${tr('requests', 'pengajuan')}`,
+                              String(name),
+                            ]}
+                            contentStyle={{
+                              borderRadius: '10px',
+                              border: '1px solid #E6EAF0',
+                              backgroundColor: '#0F172A',
+                              color: '#FFFFFF',
+                              fontSize: '11.5px',
+                              padding: '6px 10px',
+                            }}
+                            itemStyle={{ color: '#FFFFFF' }}
+                            labelStyle={{ display: 'none' }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setTypeFilter((prev) =>
-                    prev === 'School Activity' ? 'All' : 'School Activity'
-                  )
-                }
-                className="apple-press flex flex-col gap-1 rounded-[16px] border border-border bg-secondary/50 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-card"
-              >
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="text-[11.5px] font-medium">School Activity</span>
-                  <PlaneTakeoff className="size-3.5 text-[#0D8A5A]" />
-                </div>
-                <span className="apple-display text-[24px] font-medium text-foreground tabular-nums">
-                  {counts.activity}
-                </span>
-                <span className="text-[11px] text-muted-foreground">Competitions &amp; events</span>
-              </button>
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+                        <span className="apple-display text-[32px] font-medium text-foreground tabular-nums">
+                          {focusedCategory ? focusedCategory.count : leaveRequests.length}
+                        </span>
+                        <span className="mt-1 truncate text-[11px] font-medium text-muted-foreground">
+                          {focusedCategory
+                            ? focusedCategory.label
+                            : tr('Total Requests', 'Total Izin')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setTypeFilter((prev) => (prev === 'Half-Day Pass' ? 'All' : 'Half-Day Pass'))
-                }
-                className="apple-press flex flex-col gap-1 rounded-[16px] border border-border bg-secondary/50 p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-card"
-              >
-                <div className="flex items-center justify-between text-muted-foreground">
-                  <span className="text-[11.5px] font-medium">Half-Day Pass</span>
-                  <UserCheck className="size-3.5 text-[#CA8A04]" />
-                </div>
-                <span className="apple-display text-[24px] font-medium text-foreground tabular-nums">
-                  {counts.halfDay}
-                </span>
-                <span className="text-[11px] text-muted-foreground">Early departure pass</span>
-              </button>
-            </div>
-          </CardContent>
+                  {/* Clean 4-Row Category Selector List */}
+                  <div className="divide-y divide-border overflow-hidden rounded-[14px] border border-border md:col-span-7">
+                    {categoryItems.map((item) => {
+                      const isSelected = typeFilter === item.type;
+                      return (
+                        <button
+                          key={item.type}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onMouseEnter={() => setHoveredType(item.type)}
+                          onMouseLeave={() => setHoveredType(null)}
+                          onClick={() =>
+                            setTypeFilter((prev) => (prev === item.type ? 'All' : item.type))
+                          }
+                          className={cn(
+                            'flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors',
+                            isSelected ? 'bg-accent/70' : 'bg-card hover:bg-secondary/50'
+                          )}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={cn('size-2.5 shrink-0 rounded-full', item.dotClass)}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate text-[13px] font-medium text-foreground">
+                              {item.label}
+                            </span>
+                          </div>
 
-          <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-            <div className="flex min-w-[200px] flex-1 flex-col gap-1.5">
-              <div className="flex items-center justify-between text-[11.5px]">
-                <span className="font-medium text-muted-foreground">Review completion</span>
-                <span className="font-semibold text-foreground tabular-nums">
-                  {counts.reviewedRate}% ({counts.approved} approved · {counts.declined} declined)
+                          <div className="flex items-center gap-2">
+                            {isSelected && (
+                              <Badge variant="softPrimary">{tr('Filtered', 'Aktif')}</Badge>
+                            )}
+                            <span className="text-[14px] font-semibold text-foreground tabular-nums">
+                              {item.count}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="class" className="mt-0">
+                <div className="h-[168px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={classBreakdown}
+                      layout="vertical"
+                      margin={{ top: 2, right: 32, left: 4, bottom: 2 }}
+                    >
+                      <XAxis type="number" allowDecimals={false} hide />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        axisLine={false}
+                        tickLine={false}
+                        width={96}
+                        tick={{ fontSize: 12, fill: '#475569', fontWeight: 500 }}
+                      />
+                      <RechartsTooltip
+                        cursor={{ fill: '#F4F6FA', radius: 6 }}
+                        contentStyle={{
+                          borderRadius: '10px',
+                          border: '1px solid #E6EAF0',
+                          backgroundColor: '#0F172A',
+                          color: '#FFFFFF',
+                          fontSize: '11.5px',
+                          padding: '6px 10px',
+                        }}
+                        itemStyle={{ color: '#FFFFFF' }}
+                        labelStyle={{ color: '#94A3B8', marginBottom: '2px' }}
+                        formatter={(value) => [`${value} ${tr('requests', 'izin')}`, tr('Leaves', 'Izin')]}
+                      />
+                      <Bar
+                        dataKey="count"
+                        radius={[0, 6, 6, 0]}
+                        barSize={16}
+                        onClick={(data) => {
+                          const name = (data as { name?: string })?.name;
+                          if (name) {
+                            setClassFilter((prev) => (prev === name ? 'All' : name));
+                          }
+                        }}
+                      >
+                        {classBreakdown.map((entry) => (
+                          <Cell
+                            key={entry.id}
+                            fill={classFilter === entry.name ? '#1D4ED8' : '#2D73DB'}
+                            fillOpacity={
+                              classFilter === 'All' || classFilter === entry.name ? 1 : 0.35
+                            }
+                            className="cursor-pointer"
+                          />
+                        ))}
+                        <LabelList
+                          dataKey="count"
+                          position="right"
+                          style={{ fontSize: 11.5, fill: '#0F172A', fontWeight: 600 }}
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </TabsContent>
+            </CardContent>
+
+            <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-5 py-3.5 sm:px-6 sm:py-3.5">
+              <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted-foreground">
+                <span>
+                  {tr('Approved:', 'Disetujui:')}{' '}
+                  <strong className="font-semibold text-foreground tabular-nums">
+                    {counts.approved}/{leaveRequests.length}
+                  </strong>
+                </span>
+                <Separator orientation="vertical" className="hidden h-3.5 sm:block" />
+                <span>
+                  {tr('Leave days:', 'Total durasi:')}{' '}
+                  <strong className="font-semibold text-foreground tabular-nums">
+                    {counts.totalDays} {tr('days', 'hari')}
+                  </strong>
                 </span>
               </div>
-              <Progress value={counts.reviewedRate} className="h-1.5" />
-            </div>
 
-            <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
-              <span>Unexcused Alpha today:</span>
-              <Badge variant={snapshot.alphaStudentsCount > 0 ? 'softDestructive' : 'softSuccess'}>
-                {snapshot.alphaStudentsCount}
-              </Badge>
-            </div>
-          </CardFooter>
+              <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                <span>{tr('Unexcused Alpha today:', 'Alpha hari ini:')}</span>
+                <Badge
+                  variant={snapshot.alphaStudentsCount > 0 ? 'softDestructive' : 'softSuccess'}
+                  className="tabular-nums"
+                >
+                  {snapshot.alphaStudentsCount} {tr('students', 'siswa')}
+                </Badge>
+              </div>
+            </CardFooter>
+          </Tabs>
         </Card>
       </div>
 
@@ -464,18 +787,21 @@ export const LeavesPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardIconHeader
               icon={<FileText />}
-              title="Student Leave Requests"
-              subtitle="Review parent-submitted permissions, verify medical reasons, and sync status with attendance."
+              title={tr('Student Leave Requests', 'Daftar Pengajuan Izin')}
+              subtitle={tr(
+                'Review parent-submitted permissions, verify medical reasons, and sync status with attendance.',
+                'Tinjau izin dari orang tua, verifikasi alasan sakit, dan sinkronkan status ke absensi.'
+              )}
             />
 
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" onClick={handleExportCsv}>
                 <Download data-icon="inline-start" />
-                Export CSV
+                {tr('Export CSV', 'Ekspor CSV')}
               </Button>
               <Button type="button" onClick={() => openAddLeaveModal()}>
                 <CalendarPlus data-icon="inline-start" />
-                New Leave Request
+                {tr('New Leave Request', 'Ajukan Izin Baru')}
               </Button>
             </div>
           </div>
@@ -487,12 +813,12 @@ export const LeavesPage: React.FC = () => {
               onValueChange={(v) => {
                 if (v) setApprovalFilter(v as ApprovalFilter);
               }}
-              aria-label="Filter by approval status"
+              aria-label={tr('Filter by approval status', 'Filter status persetujuan')}
             >
-              <ToggleGroupItem value="All">All ({leaveRequests.length})</ToggleGroupItem>
-              <ToggleGroupItem value="Pending">Pending ({counts.pending})</ToggleGroupItem>
-              <ToggleGroupItem value="Approved">Approved ({counts.approved})</ToggleGroupItem>
-              <ToggleGroupItem value="Declined">Declined ({counts.declined})</ToggleGroupItem>
+              <ToggleGroupItem value="All">{tr('All', 'Semua')} ({leaveRequests.length})</ToggleGroupItem>
+              <ToggleGroupItem value="Pending">{tr('Pending', 'Menunggu')} ({counts.pending})</ToggleGroupItem>
+              <ToggleGroupItem value="Approved">{tr('Approved', 'Disetujui')} ({counts.approved})</ToggleGroupItem>
+              <ToggleGroupItem value="Declined">{tr('Declined', 'Ditolak')} ({counts.declined})</ToggleGroupItem>
             </ToggleGroup>
 
             <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
@@ -504,8 +830,8 @@ export const LeavesPage: React.FC = () => {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search student or reason..."
-                  aria-label="Search leave requests"
+                  placeholder={tr('Search student or reason...', 'Cari siswa atau alasan...')}
+                  aria-label={tr('Search leave requests', 'Cari pengajuan izin')}
                 />
                 {searchQuery && (
                   <button
@@ -591,13 +917,13 @@ export const LeavesPage: React.FC = () => {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Student</TableHead>
-                  <TableHead>Class</TableHead>
-                  <TableHead>Leave Type</TableHead>
-                  <TableHead>Dates &amp; Duration</TableHead>
-                  <TableHead>Reason / Note</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{tr('Student', 'Siswa')}</TableHead>
+                  <TableHead>{tr('Class', 'Kelas')}</TableHead>
+                  <TableHead>{tr('Leave Type', 'Jenis Izin')}</TableHead>
+                  <TableHead>{tr('Dates & Duration', 'Tanggal & Durasi')}</TableHead>
+                  <TableHead>{tr('Reason / Note', 'Alasan / Catatan')}</TableHead>
+                  <TableHead>{tr('Status', 'Status')}</TableHead>
+                  <TableHead className="text-right">{tr('Actions', 'Aksi')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

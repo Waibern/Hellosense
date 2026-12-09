@@ -12,10 +12,12 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSCameraUsageDescription": "HelloSense memerlukan akses kamera untuk memindai QR Code presensi.",
-        "NSPhotoLibraryUsageDescription": "HelloSense memerlukan akses galeri untuk melampirkan bukti izin atau surat sakit."
+        "NSPhotoLibraryUsageDescription": "HelloSense memerlukan akses galeri untuk melampirkan bukti izin atau surat sakit.",
+        "NSLocalNetworkUsageDescription": "HelloSense menggunakan jaringan lokal untuk terhubung dengan Metro packager saat pengembangan."
       }
     },
     "android": {
+      "package": "com.hellosense.app",
       "adaptiveIcon": {
         "backgroundColor": "#EFF6FF",
         "foregroundImage": "./assets/android-icon-foreground.png",

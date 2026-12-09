@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatAttendanceStatusLabel } from '@/lib/i18n';
 import { fetchAttendanceForDate, fetchAttendanceRange } from '@/services/attendanceService';
 import { formatSchoolClock } from '@/lib/supabaseMappers';
 import { AvgCheckInChart } from '@/components/charts/AvgCheckInChart';
@@ -69,7 +71,7 @@ import { computeSchoolSnapshot } from '@/lib/attendanceMetrics';
 import { cn } from '@/lib/utils';
 import { AttendanceStatus, ClassGroup, Student } from '@/types/attendance';
 
-type HistoryTab = 'today' | 'absent' | 'leave';
+type HistoryTab = 'today' | 'present' | 'absent' | 'leave';
 type DatePickerMode = 'single' | 'range';
 
 const STATUS_FILTER_OPTIONS: Array<'All' | AttendanceStatus> = [
@@ -106,16 +108,23 @@ export const AttendancePage: React.FC = () => {
     notifyGuardian,
     updateStudent,
     updateLeaveStatus,
+    effectiveNow,
   } = useAttendance();
+  const { language, tr } = useLanguage();
 
-  const todayDate = useMemo(() => startOfDay(new Date()), []);
+  const todayDate = useMemo(() => startOfDay(effectiveNow), [effectiveNow]);
 
   const [activeTab, setActiveTab] = useState<HistoryTab>('today');
   const [viewAll, setViewAll] = useState(false);
   const [rollCallMode, setRollCallMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [pickerMode, setPickerMode] = useState<DatePickerMode>('single');
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(() => startOfDay(new Date()));
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(() =>
+    startOfDay(effectiveNow)
+  );
+  useEffect(() => {
+    setSelectedDate(todayDate);
+  }, [todayDate]);
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
     const now = startOfDay(new Date());
     return {
@@ -261,7 +270,9 @@ export const AttendancePage: React.FC = () => {
     const q = (searchQuery || globalSearch).trim().toLowerCase();
 
     const base =
-      activeTab === 'absent'
+      activeTab === 'present'
+        ? scopedDateStudents.filter((s) => s.presence === 'Check-In')
+        : activeTab === 'absent'
         ? scopedDateStudents.filter((s) => s.presence === 'Absent')
         : scopedDateStudents;
 
@@ -283,10 +294,16 @@ export const AttendancePage: React.FC = () => {
         )
       : statusScoped;
 
+    const prioritized = [...searched].sort((a, b) => {
+      const aPresent = a.presence === 'Check-In' ? 0 : 1;
+      const bPresent = b.presence === 'Check-In' ? 0 : 1;
+      return aPresent - bPresent;
+    });
+
     if (activeTab === 'today' && !viewAll && !hasActiveFilters) {
-      return searched.slice(0, 4);
+      return prioritized.slice(0, 4);
     }
-    return searched;
+    return prioritized;
   }, [
     scopedDateStudents,
     activeTab,
@@ -344,7 +361,7 @@ export const AttendancePage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardIconHeader
               icon={<History />}
-              title="Check-In History"
+              title={tr('Check-In History', 'Riwayat Absensi')}
             />
 
             <div className="flex flex-wrap items-center gap-2">
@@ -358,7 +375,9 @@ export const AttendancePage: React.FC = () => {
                   }}
                 >
                   <ClipboardCheck data-icon="inline-start" />
-                  {rollCallMode ? 'Exit Roll-Call' : 'Roll-Call Mode'}
+                  {rollCallMode
+                    ? tr('Exit Roll-Call', 'Keluar Mode Absen')
+                    : tr('Roll-Call Mode', 'Mode Absen Manual')}
                 </Button>
               )}
 
@@ -368,7 +387,7 @@ export const AttendancePage: React.FC = () => {
                 onClick={() => openAddLeaveModal()}
               >
                 <CalendarPlus data-icon="inline-start" className="text-primary" />
-                Record Leave
+                {tr('Record Leave', 'Catat Izin')}
               </Button>
 
               <Button
@@ -376,7 +395,7 @@ export const AttendancePage: React.FC = () => {
                 onClick={() => setAddStudentModalOpen(true)}
               >
                 <Plus data-icon="inline-start" />
-                Add Student
+                {tr('Add Student', 'Tambah Siswa')}
               </Button>
 
               <Button
@@ -384,7 +403,9 @@ export const AttendancePage: React.FC = () => {
                 variant="ghost"
                 onClick={() => setViewAll((v) => !v)}
               >
-                {viewAll ? 'Show Compact' : 'View All'}
+                {viewAll
+                  ? tr('Show Compact', 'Tampilan Ringkas')
+                  : tr('View All', 'Lihat Semua')}
               </Button>
             </div>
           </div>
@@ -395,9 +416,12 @@ export const AttendancePage: React.FC = () => {
               <ClipboardCheck />
               <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <AlertTitle>Roll-Call Mode Active</AlertTitle>
+                  <AlertTitle>{tr('Roll-Call Mode Active', 'Mode Absen Manual Aktif')}</AlertTitle>
                   <AlertDescription>
-                    Tap status pills on any row to manually override QR scans.
+                    {tr(
+                      'Tap status pills on any row to manually override QR scans.',
+                      'Ketuk pill status pada baris mana pun untuk mengubah status secara manual.'
+                    )}
                   </AlertDescription>
                 </div>
                 {absentInFiltered.length > 0 && (
@@ -413,7 +437,10 @@ export const AttendancePage: React.FC = () => {
                     className="h-7.5 text-[11.5px]"
                   >
                     <CheckCheck data-icon="inline-start" />
-                    Mark {absentInFiltered.length} Unmarked Present
+                    {tr(
+                      `Mark ${absentInFiltered.length} Unmarked Present`,
+                      `Tandai ${absentInFiltered.length} Siswa Hadir`
+                    )}
                   </Button>
                 )}
               </div>
@@ -424,26 +451,32 @@ export const AttendancePage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as HistoryTab)}>
             <TabsList
-              aria-label="Attendance table filter"
+              aria-label={tr('Attendance table filter', 'Filter tabel absensi')}
               className="gap-1.5 bg-transparent p-0"
             >
               <TabsTrigger
                 value="today"
                 className="bg-[#F4F6FA] px-3.5 py-1.5 text-[11.5px] font-medium text-[#475569] data-[state=active]:bg-[#5F9CF1] data-[state=active]:text-white data-[state=active]:shadow-[0_4px_12px_rgba(95,156,241,0.28)]"
               >
-                {isViewingToday ? 'Today' : 'Check-Ins'}
+                {isViewingToday ? tr('Today', 'Hari Ini') : tr('Check-Ins', 'Check-In')}
+              </TabsTrigger>
+              <TabsTrigger
+                value="present"
+                className="bg-[#F4F6FA] px-3.5 py-1.5 text-[11.5px] font-medium text-[#475569] data-[state=active]:bg-[#5F9CF1] data-[state=active]:text-white data-[state=active]:shadow-[0_4px_12px_rgba(95,156,241,0.28)]"
+              >
+                {tr('Present', 'Hadir')} ({scopedDateStudents.filter((s) => s.presence === 'Check-In').length})
               </TabsTrigger>
               <TabsTrigger
                 value="absent"
                 className="bg-[#F4F6FA] px-3.5 py-1.5 text-[11.5px] font-medium text-[#475569] data-[state=active]:bg-[#5F9CF1] data-[state=active]:text-white data-[state=active]:shadow-[0_4px_12px_rgba(95,156,241,0.28)]"
               >
-                Absent ({scopedDateStudents.filter((s) => s.presence === 'Absent').length})
+                {tr('Absent', 'Tidak Hadir')} ({scopedDateStudents.filter((s) => s.presence === 'Absent').length})
               </TabsTrigger>
               <TabsTrigger
                 value="leave"
                 className="bg-[#F4F6FA] px-3.5 py-1.5 text-[11.5px] font-medium text-[#475569] data-[state=active]:bg-[#5F9CF1] data-[state=active]:text-white data-[state=active]:shadow-[0_4px_12px_rgba(95,156,241,0.28)]"
               >
-                Request Leave ({leaveRequests.filter((l) => l.approvalStatus === 'Pending').length})
+                {tr('Request Leave', 'Pengajuan Izin')} ({leaveRequests.filter((l) => l.approvalStatus === 'Pending').length})
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -459,8 +492,8 @@ export const AttendancePage: React.FC = () => {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search student or ID..."
-                aria-label="Search students in check-in history"
+                placeholder={tr('Search student or ID...', 'Cari siswa atau NIS...')}
+                aria-label={tr('Search students in check-in history', 'Cari siswa di riwayat absensi')}
                 className="h-8 rounded-full bg-[#F8FAFC] pr-8 pl-8.5 text-[12px] font-normal placeholder:text-[#94A3B8] focus-visible:bg-white"
               />
               {searchQuery && (
@@ -568,18 +601,18 @@ export const AttendancePage: React.FC = () => {
               onValueChange={(v) => setClassFilter(v as 'All' | ClassGroup)}
             >
               <SelectTrigger
-                aria-label="Filter check-in history by class"
+                aria-label={tr('Filter check-in history by class', 'Filter riwayat absensi per kelas')}
                 className={
                   classFilter !== 'All'
                     ? 'h-8 w-[160px] border-[#93C5FD] bg-[#EFF6FF] px-3 text-[11.5px] font-medium text-[#1D4ED8]'
                     : 'h-8 w-[145px] bg-[#F8FAFC] px-3 text-[11.5px] font-medium text-[#0F172A] hover:bg-white'
                 }
               >
-                <SelectValue placeholder="All Classes" />
+                <SelectValue placeholder={tr('All Classes', 'Semua Kelas')} />
               </SelectTrigger>
               <SelectContent align="end">
                 <SelectGroup>
-                  <SelectItem value="All">All Classes</SelectItem>
+                  <SelectItem value="All">{tr('All Classes', 'Semua Kelas')}</SelectItem>
                   {classes.map((cg) => (
                     <SelectItem key={cg.id} value={cg.name}>
                       {cg.name}
@@ -596,20 +629,22 @@ export const AttendancePage: React.FC = () => {
                 onValueChange={(v) => setStatusFilter(v as 'All' | AttendanceStatus)}
               >
                 <SelectTrigger
-                  aria-label="Filter by attendance status"
+                  aria-label={tr('Filter by attendance status', 'Filter status kehadiran')}
                   className={
                     statusFilter !== 'All'
                       ? 'h-8 w-[140px] border-[#93C5FD] bg-[#EFF6FF] px-3 text-[11.5px] font-medium text-[#1D4ED8]'
                       : 'h-8 w-[130px] bg-[#F8FAFC] px-3 text-[11.5px] font-medium text-[#0F172A] hover:bg-white'
                   }
                 >
-                  <SelectValue placeholder="All Status" />
+                  <SelectValue placeholder={tr('All Status', 'Semua Status')} />
                 </SelectTrigger>
                 <SelectContent align="end">
                   <SelectGroup>
                     {STATUS_FILTER_OPTIONS.map((stOpt) => (
                       <SelectItem key={stOpt} value={stOpt}>
-                        {stOpt === 'All' ? 'All Status' : stOpt}
+                        {stOpt === 'All'
+                          ? tr('All Status', 'Semua Status')
+                          : formatAttendanceStatusLabel(language, stOpt)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -706,11 +741,13 @@ export const AttendancePage: React.FC = () => {
               <Table className="min-w-[820px]">
                 <TableHeader>
                   <TableRow className="border-b border-[#F1F5F9] hover:bg-transparent">
-                    <TableHead>Name</TableHead>
-                    <TableHead>Class</TableHead>
-                    <TableHead>Check-in Time</TableHead>
-                    <TableHead>{rollCallMode ? 'Roll-Call Override' : 'Status'}</TableHead>
-                    <TableHead>Notes &amp; Outreach</TableHead>
+                    <TableHead>{tr('Name', 'Nama')}</TableHead>
+                    <TableHead>{tr('Class', 'Kelas')}</TableHead>
+                    <TableHead>{tr('Check-in Time', 'Jam Check-In')}</TableHead>
+                    <TableHead>
+                      {rollCallMode ? tr('Roll-Call Override', 'Ubah Status Manual') : tr('Status', 'Status')}
+                    </TableHead>
+                    <TableHead>{tr('Notes & Outreach', 'Catatan & Notifikasi')}</TableHead>
                     <TableHead className="text-right">
                       <span className="sr-only">Actions</span>
                       <MoreVertical className="ml-auto h-4 w-4 text-[#64748B]" aria-hidden="true" />

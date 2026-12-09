@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bell,
@@ -17,15 +17,27 @@ import {
   X,
 } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { NavPage } from '@/types/attendance';
 import { cn } from '@/lib/utils';
 import { SettingsModal } from '@/components/modals/SettingsModal';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
+import { AttendanceStatusPill } from '@/components/ui/StatusPills';
+import { Badge } from '@/components/ui/badge';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Sheet,
   SheetContent,
@@ -44,16 +56,18 @@ import {
 
 const NAV_ITEMS: {
   id: NavPage;
-  label: string;
-  shortLabel: string;
+  labelEn: string;
+  labelId: string;
+  shortEn: string;
+  shortId: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-  { id: 'students', label: 'Students', shortLabel: 'Students', icon: Users },
-  { id: 'stations', label: 'QR Gate', shortLabel: 'Gate', icon: QrCode },
-  { id: 'attendance', label: 'Attendance', shortLabel: 'Logs', icon: Clock },
-  { id: 'recap', label: 'Recap', shortLabel: 'Recap', icon: FileSpreadsheet },
-  { id: 'leaves', label: 'Leave Requests', shortLabel: 'Leaves', icon: FileCheck2 },
+  { id: 'dashboard', labelEn: 'Dashboard', labelId: 'Beranda', shortEn: 'Home', shortId: 'Beranda', icon: LayoutDashboard },
+  { id: 'students', labelEn: 'Students', labelId: 'Siswa', shortEn: 'Students', shortId: 'Siswa', icon: Users },
+  { id: 'stations', labelEn: 'QR Gate', labelId: 'Gerbang QR', shortEn: 'Gate', shortId: 'Gerbang', icon: QrCode },
+  { id: 'attendance', labelEn: 'Attendance', labelId: 'Absensi', shortEn: 'Logs', shortId: 'Absensi', icon: Clock },
+  { id: 'recap', labelEn: 'Recap', labelId: 'Rekap', shortEn: 'Recap', shortId: 'Rekap', icon: FileSpreadsheet },
+  { id: 'leaves', labelEn: 'Leave Requests', labelId: 'Pengajuan Izin', shortEn: 'Leaves', shortId: 'Izin', icon: FileCheck2 },
 ];
 
 const MOBILE_DOCK_IDS: NavPage[] = ['dashboard', 'stations', 'attendance', 'leaves'];
@@ -65,6 +79,8 @@ export const TopNav: React.FC = () => {
     globalSearch,
     setGlobalSearch,
     setKioskOpen,
+    students,
+    setSelectedStudentId,
     activeStaff,
     logoutStaff,
     events,
@@ -72,11 +88,35 @@ export const TopNav: React.FC = () => {
     unreadAlertsCount,
     clearUnreadAlerts,
   } = useAttendance();
+  const { language, tr } = useLanguage();
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [highlightedIdx, setHighlightedIdx] = useState(0);
+
+  const matchingStudents = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return students.slice(0, 6);
+    return students
+      .filter(
+        (st) =>
+          st.name.toLowerCase().includes(q) ||
+          st.studentCode.toLowerCase().includes(q) ||
+          st.classGroup.toLowerCase().includes(q) ||
+          st.email.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [students, globalSearch]);
+
+  const handleSelectStudent = (studentId: string) => {
+    setSelectedStudentId(studentId);
+    setSearchOpen(false);
+    setGlobalSearch('');
+    setHighlightedIdx(0);
+  };
 
   const recentAlerts = events.slice(0, 4);
   const pendingLeavesCount = leaveRequests.filter((lv) => lv.approvalStatus === 'Pending').length;
@@ -144,7 +184,7 @@ export const TopNav: React.FC = () => {
                       className="absolute inset-0 -z-10 rounded-full border border-border/80 bg-card shadow-[0_2px_8px_rgba(15,23,42,0.06)]"
                     />
                   )}
-                  <span>{item.label}</span>
+                  <span>{language === 'id' ? item.labelId : item.labelEn}</span>
                   {item.id === 'leaves' && pendingLeavesCount > 0 && (
                     <span className="inline-flex size-4.5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground tabular-nums">
                       {pendingLeavesCount}
@@ -157,30 +197,148 @@ export const TopNav: React.FC = () => {
 
           {/* Right Utility Cluster */}
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Desktop/Tablet Quick Search Pill */}
-            <InputGroup className="hidden w-[180px] md:flex xl:w-[220px]">
-              <InputGroupAddon>
-                <Search aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-                placeholder="Quick search..."
-                aria-label="Quick search students, classes, or QR gate"
-                className="text-[12px]"
-              />
-              {globalSearch && (
-                <button
-                  type="button"
-                  onClick={() => setGlobalSearch('')}
-                  aria-label="Clear search"
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </InputGroup>
+            {/* Desktop/Tablet Student Search Dropdown (shadcn Popover) */}
+            <Popover
+              open={searchOpen}
+              onOpenChange={(open) => {
+                setSearchOpen(open);
+                if (open) {
+                  setNotificationsOpen(false);
+                  setProfileOpen(false);
+                }
+              }}
+            >
+              <PopoverAnchor asChild>
+                <InputGroup className="hidden w-[190px] md:flex xl:w-[230px]">
+                  <InputGroupAddon>
+                    <Search aria-hidden="true" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    type="search"
+                    value={globalSearch}
+                    onFocus={() => setSearchOpen(true)}
+                    onChange={(e) => {
+                      setGlobalSearch(e.target.value);
+                      setHighlightedIdx(0);
+                      if (!searchOpen) setSearchOpen(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (!searchOpen && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+                        setSearchOpen(true);
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        setSearchOpen(false);
+                        return;
+                      }
+                      if (matchingStudents.length === 0) return;
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setHighlightedIdx((prev) => (prev + 1) % matchingStudents.length);
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setHighlightedIdx(
+                          (prev) => (prev - 1 + matchingStudents.length) % matchingStudents.length
+                        );
+                      } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const target = matchingStudents[highlightedIdx] ?? matchingStudents[0];
+                        if (target) handleSelectStudent(target.id);
+                      }
+                    }}
+                    placeholder={tr('Search student...', 'Cari siswa...')}
+                    aria-label={tr('Search student by name, ID, or class', 'Cari siswa berdasarkan nama, NIS, atau kelas')}
+                    className="text-[12px]"
+                  />
+                  {globalSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGlobalSearch('');
+                        setHighlightedIdx(0);
+                      }}
+                      aria-label="Clear search"
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </InputGroup>
+              </PopoverAnchor>
+
+              <PopoverContent
+                align="end"
+                sideOffset={8}
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                className="w-80 rounded-[22px] p-2.5"
+              >
+                <div className="flex items-center justify-between px-2 pb-2">
+                  <span className="text-[11.5px] font-semibold text-muted-foreground">
+                    {globalSearch.trim()
+                      ? tr('Matching Students', 'Hasil Pencarian Siswa')
+                      : tr('Quick Student Lookup', 'Cari Cepat Siswa')}
+                  </span>
+                  <Badge variant="secondary" className="tabular-nums">
+                    {matchingStudents.length}
+                  </Badge>
+                </div>
+
+                {matchingStudents.length === 0 ? (
+                  <Empty className="py-5">
+                    <EmptyHeader>
+                      <EmptyMedia>
+                        <Users />
+                      </EmptyMedia>
+                      <EmptyTitle>{tr('No students found', 'Siswa tidak ditemukan')}</EmptyTitle>
+                      <EmptyDescription>
+                        {tr(
+                          'Try searching by student name, NIS, or class.',
+                          'Coba cari dengan nama siswa, NIS, atau kelas.'
+                        )}
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : (
+                  <ScrollArea className="max-h-[300px]">
+                    <div className="flex flex-col gap-1">
+                      {matchingStudents.map((st, idx) => {
+                        const isActiveItem = idx === highlightedIdx;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onMouseEnter={() => setHighlightedIdx(idx)}
+                            onClick={() => handleSelectStudent(st.id)}
+                            className={cn(
+                              'flex w-full items-center justify-between gap-2.5 rounded-[14px] px-2.5 py-2 text-left transition-colors',
+                              isActiveItem ? 'bg-accent/75' : 'hover:bg-secondary/70'
+                            )}
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <PortraitAvatar
+                                seed={st.portraitSeed}
+                                gender={st.gender}
+                                name={st.name}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-[12.5px] font-semibold text-foreground">
+                                  {st.name}
+                                </p>
+                                <p className="truncate text-[11px] text-muted-foreground">
+                                  {st.studentCode} · {st.classGroup}
+                                </p>
+                              </div>
+                            </div>
+                            <AttendanceStatusPill status={st.status} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </ScrollArea>
+                )}
+              </PopoverContent>
+            </Popover>
 
             {/* Live Gate QR Kiosk Trigger */}
             <button
@@ -220,7 +378,7 @@ export const TopNav: React.FC = () => {
               <PopoverContent className="w-80 rounded-[22px] p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[14px] font-semibold text-foreground">
-                    Recent QR Scans
+                    {tr('Recent QR Scans', 'Pemindaian QR Terbaru')}
                   </span>
                   <button
                     type="button"
@@ -230,7 +388,7 @@ export const TopNav: React.FC = () => {
                     }}
                     className="text-[12px] font-medium text-primary hover:underline"
                   >
-                    Open Gate QR
+                    {tr('Open Gate QR', 'Buka Gerbang QR')}
                   </button>
                 </div>
                 <div className="flex flex-col gap-2">
@@ -304,7 +462,7 @@ export const TopNav: React.FC = () => {
                     className="apple-press flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left text-[13px] font-medium text-foreground transition-colors hover:bg-secondary"
                   >
                     <Settings className="size-4 text-muted-foreground" />
-                    Settings
+                    {tr('Settings', 'Pengaturan')}
                   </button>
                   <button
                     type="button"
@@ -315,7 +473,7 @@ export const TopNav: React.FC = () => {
                     className="apple-press flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2 text-left text-[13px] font-medium text-destructive transition-colors hover:bg-[#FEF2F2]"
                   >
                     <LogOut className="size-4" />
-                    Logout
+                    {tr('Logout', 'Keluar')}
                   </button>
                 </div>
               </PopoverContent>
@@ -351,7 +509,9 @@ export const TopNav: React.FC = () => {
                       </span>
                       HELLOSENSE
                     </SheetTitle>
-                    <SheetDescription>Student QR Attendance Navigation</SheetDescription>
+                    <SheetDescription>
+                      {tr('Student QR Attendance Navigation', 'Navigasi Absensi QR Siswa')}
+                    </SheetDescription>
                   </SheetHeader>
 
                   {/* Search Field */}
@@ -364,7 +524,7 @@ export const TopNav: React.FC = () => {
                       enterKeyHint="search"
                       value={globalSearch}
                       onChange={(e) => setGlobalSearch(e.target.value)}
-                      placeholder="Search students or classes..."
+                      placeholder={tr('Search students or classes...', 'Cari siswa atau kelas...')}
                     />
                     {globalSearch && (
                       <button
@@ -397,7 +557,7 @@ export const TopNav: React.FC = () => {
                         >
                           <span className="flex items-center gap-3">
                             <Icon className="size-4 shrink-0" />
-                            {item.label}
+                            {language === 'id' ? item.labelId : item.labelEn}
                           </span>
                           {item.id === 'leaves' && pendingLeavesCount > 0 ? (
                             <span
@@ -431,7 +591,7 @@ export const TopNav: React.FC = () => {
                     }}
                   >
                     <TvMinimalPlay data-icon="inline-start" />
-                    QR Kiosk Display
+                    {tr('QR Kiosk Display', 'Layar QR Gerbang')}
                   </Button>
                 </div>
               </SheetContent>
@@ -467,7 +627,7 @@ export const TopNav: React.FC = () => {
                 />
               )}
               <Icon className="size-4 shrink-0" />
-              <span>{item.shortLabel}</span>
+              <span>{language === 'id' ? item.shortId : item.shortEn}</span>
             </button>
           );
         })}
@@ -491,7 +651,7 @@ export const TopNav: React.FC = () => {
             />
           )}
           <Menu className="size-4 shrink-0" />
-          <span>More</span>
+          <span>{tr('More', 'Lainnya')}</span>
         </button>
       </nav>
 

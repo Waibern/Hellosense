@@ -2,6 +2,7 @@ import React from 'react';
 import { Toaster } from 'sonner';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { AttendanceProvider, useAttendance } from '@/context/AttendanceContext';
+import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import { TopNav } from '@/components/layout/TopNav';
 import { LoginPage } from '@/pages/LoginPage';
 import { AttendancePage } from '@/pages/AttendancePage';
@@ -16,7 +17,7 @@ import { ImportStudentsModal } from '@/components/modals/ImportStudentsModal';
 import { AddLeaveModal } from '@/components/modals/AddLeaveModal';
 import { QrKioskModal } from '@/components/modals/QrKioskModal';
 import { EmployeeDetailModal } from '@/components/modals/EmployeeDetailModal';
-import { FontPreviewPill } from '@/components/ui/FontPreviewPill';
+import { GitHubPill } from '@/components/ui/GitHubPill';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 const PageRouter: React.FC = () => {
@@ -65,18 +66,22 @@ const PageRouter: React.FC = () => {
       <AddLeaveModal />
       <QrKioskModal />
       <EmployeeDetailModal />
-      <FontPreviewPill />
+      <div className="flex justify-center pb-24 lg:hidden">
+        <GitHubPill />
+      </div>
+      <GitHubPill className="fixed bottom-4 left-4 z-40 hidden lg:inline-flex" />
     </div>
   );
 };
 
 const AppShell: React.FC = () => {
   const { isAuthenticated, authLoading } = useAttendance();
+  const { tr } = useLanguage();
 
   if (authLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background text-sm text-muted-foreground">
-        Connecting to HelloSense...
+        {tr('Connecting to HelloSense...', 'Menghubungkan ke HelloSense...')}
       </div>
     );
   }
@@ -111,23 +116,25 @@ const AppShell: React.FC = () => {
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AttendanceProvider>
-        <TooltipProvider delayDuration={150}>
-          <AppShell />
-          <Toaster
-            position="bottom-right"
-            toastOptions={{
-              style: {
-                borderRadius: '18px',
-                border: '1px solid var(--border)',
-                background: 'rgba(255, 255, 255, 0.92)',
-                backdropFilter: 'blur(20px)',
-                fontFamily: "var(--font-ui-active, 'Inter Variable', sans-serif)",
-              },
-            }}
-          />
-        </TooltipProvider>
-      </AttendanceProvider>
+      <LanguageProvider>
+        <AttendanceProvider>
+          <TooltipProvider delayDuration={150}>
+            <AppShell />
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                style: {
+                  borderRadius: '18px',
+                  border: '1px solid var(--border)',
+                  background: 'rgba(255, 255, 255, 0.92)',
+                  backdropFilter: 'blur(20px)',
+                  fontFamily: "var(--font-ui-active, 'Inter Variable', sans-serif)",
+                },
+              }}
+            />
+          </TooltipProvider>
+        </AttendanceProvider>
+      </LanguageProvider>
     </MotionConfig>
   );
 }

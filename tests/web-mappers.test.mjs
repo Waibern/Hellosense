@@ -83,10 +83,26 @@ test('mapScanRow and mapLeaveRow normalize nullables and date ranges', () => {
 test('chart aggregators return structured buckets from historical attendance without seed data', () => {
   const throughput = computeGateThroughputSeries([]);
   assert.equal(throughput.length, 7);
+  assert.equal(throughput[0].hour, '06:00');
+  assert.equal(throughput[1].windowLabel, '07:00–07:59');
   assert.equal(throughput.reduce((s, x) => s + x.scans, 0), 0);
 
   const trends = computeMonthlyCheckInTrends([], '6m');
   assert.equal(Array.isArray(trends), true);
+
+  const trends7d = computeMonthlyCheckInTrends(
+    [
+      {
+        attendance_date: '2026-12-08',
+        presence: 'Check-In',
+        status: 'Punctual',
+        check_in_at: '2026-12-07T23:50:00.000Z',
+      },
+    ],
+    '7d'
+  );
+  assert.equal(trends7d.length, 1);
+  assert.equal(trends7d[0].month, '08/12');
 
   const weekday = computeWeekdayOnTimeRates([
     {

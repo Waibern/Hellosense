@@ -299,15 +299,15 @@ function parse12hHour(timeLabel: string): number | null {
 
 export function computeGateThroughputSeries(
   events: QrScanEvent[]
-): Array<{ hour: string; scans: number }> {
+): Array<{ hour: string; windowLabel: string; scans: number }> {
   const buckets = [
-    { hour: '6a', minH: 0, maxH: 6, scans: 0 },
-    { hour: '7a', minH: 7, maxH: 7, scans: 0 },
-    { hour: '8a', minH: 8, maxH: 11, scans: 0 },
-    { hour: '12p', minH: 12, maxH: 13, scans: 0 },
-    { hour: '2p', minH: 14, maxH: 14, scans: 0 },
-    { hour: '3p', minH: 15, maxH: 16, scans: 0 },
-    { hour: '5p', minH: 17, maxH: 23, scans: 0 },
+    { hour: '06:00', windowLabel: '00:00–06:59', minH: 0, maxH: 6, scans: 0 },
+    { hour: '07:00', windowLabel: '07:00–07:59', minH: 7, maxH: 7, scans: 0 },
+    { hour: '08:00', windowLabel: '08:00–11:59', minH: 8, maxH: 11, scans: 0 },
+    { hour: '12:00', windowLabel: '12:00–13:59', minH: 12, maxH: 13, scans: 0 },
+    { hour: '14:00', windowLabel: '14:00–14:59', minH: 14, maxH: 14, scans: 0 },
+    { hour: '15:00', windowLabel: '15:00–16:59', minH: 15, maxH: 16, scans: 0 },
+    { hour: '17:00', windowLabel: '17:00–23:59', minH: 17, maxH: 23, scans: 0 },
   ];
 
   for (const ev of events) {
@@ -318,7 +318,7 @@ export function computeGateThroughputSeries(
     if (bucket) bucket.scans += 1;
   }
 
-  return buckets.map(({ hour, scans }) => ({ hour, scans }));
+  return buckets.map(({ hour, windowLabel, scans }) => ({ hour, windowLabel, scans }));
 }
 
 function formatMinAs12h(totalMinutes: number): string {
@@ -334,7 +334,7 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
 export function computeMonthlyCheckInTrends(
   historyRows: AttendanceHistoryDbRow[],
-  range: '6m' | '30d'
+  range: '6m' | '30d' | '7d'
 ): MonthlyTrendPoint[] {
   const checkIns = historyRows
     .map((r) => {
@@ -343,9 +343,30 @@ export function computeMonthlyCheckInTrends(
       if (mins === null) return null;
       return { date: r.attendance_date, mins };
     })
-    .filter((v): v is { date: string; mins: number } => v !== null);
+    .filter((v): v is { date: string; mins: number } => v !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   if (checkIns.length === 0) return [];
+
+  if (range === '7d') {
+    const byDate = new Map<string, number[]>();
+    for (const item of checkIns) {
+      const list = byDate.get(item.date) ?? [];
+      list.push(item.mins);
+      byDate.set(item.date, list);
+    }
+    return Array.from(byDate.entries())
+      .slice(-7)
+      .map(([dateKey, minsList]) => {
+        const avg = Math.round(minsList.reduce((s, m) => s + m, 0) / minsList.length);
+        const [, mm, dd] = dateKey.split('-');
+        return {
+          month: `${dd}/${mm}`,
+          avgCheckInMin: avg,
+          checkInLabel: formatMinAs12h(avg),
+        };
+      });
+  }
 
   const groups = new Map<string, number[]>();
   for (const item of checkIns) {

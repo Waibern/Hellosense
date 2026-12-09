@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { SlidersHorizontal, Users, X } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { AnimatedTooltip, type AnimatedTooltipItem } from '@/components/ui/AnimatedTooltip';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
 import { RollingNumber } from '@/components/ui/RollingNumber';
@@ -30,13 +31,23 @@ export const CohortPresenceCard: React.FC<CohortPresenceCardProps> = ({
   onSelectStudent,
   onManageClasses,
 }) => {
+  const { tr } = useLanguage();
   const reducedMotion = Boolean(useReducedMotion());
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const cohorts = useMemo(() => {
+    const byClass = new Map<string, Student[]>();
+    for (const st of students) {
+      const list = byClass.get(st.classGroup);
+      if (list) list.push(st);
+      else byClass.set(st.classGroup, [st]);
+    }
     const raw = classes.map((cls, idx) => {
-      const members = students.filter((s) => s.classGroup === cls.name);
-      const present = members.filter((s) => s.presence === 'Check-In').length;
+      const members = byClass.get(cls.name) ?? [];
+      let present = 0;
+      for (const s of members) {
+        if (s.presence === 'Check-In') present += 1;
+      }
       const total = members.length;
       return {
         group: cls.name,
@@ -86,8 +97,11 @@ export const CohortPresenceCard: React.FC<CohortPresenceCardProps> = ({
     <section className="hs-card flex h-full flex-col justify-between p-5 sm:p-6">
       <CardIconHeader
         icon={<Users className="h-4 w-4" />}
-        title="Enrolled Students"
-        subtitle="Click any class cohort column to filter the roster below."
+        title={tr('Enrolled Students', 'Siswa Terdaftar')}
+        subtitle={tr(
+          'Click any class cohort column to filter the roster below.',
+          'Klik kolom kelas untuk memfilter daftar siswa di bawah.'
+        )}
         size="lg"
         rightSlot={
           <div className="flex items-center gap-1.5">
@@ -102,15 +116,15 @@ export const CohortPresenceCard: React.FC<CohortPresenceCardProps> = ({
               </button>
             ) : (
               <span className="inline-flex items-center rounded-full bg-[#F4F6FA] px-2.5 py-1 text-[11.5px] font-medium text-[#475569] tabular-nums">
-                {checkedInCount} / {students.length} in
+                {checkedInCount} / {students.length} {tr('in', 'hadir')}
               </span>
             )}
             {onManageClasses && (
               <button
                 type="button"
                 onClick={onManageClasses}
-                aria-label="Manage classes"
-                title="Add, modify, or delete classes"
+                aria-label={tr('Manage classes', 'Kelola kelas')}
+                title={tr('Add, modify, or delete classes', 'Tambah, ubah, atau hapus kelas')}
                 className="inline-flex size-7 items-center justify-center rounded-full border border-[#E6EAF0] bg-white text-[#475569] transition-colors hover:border-[#2D73DB]/50 hover:text-[#2D73DB]"
               >
                 <SlidersHorizontal className="size-3.5" />
@@ -130,11 +144,11 @@ export const CohortPresenceCard: React.FC<CohortPresenceCardProps> = ({
                 className="text-[36px] leading-none font-normal tracking-[-0.03em] text-[#0F172A]"
               />
               <span className="-mt-0.5 ml-2 inline-flex items-center rounded-full bg-[#0F172A] px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums">
-                {atSchoolPct}% in
+                {atSchoolPct}% {tr('in', 'hadir')}
               </span>
             </div>
             <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
-              {classes.length} Classes · {onTimeRatePct}% punctual today
+              {classes.length} {tr('Classes', 'Kelas')} · {onTimeRatePct}% {tr('punctual today', 'tepat waktu hari ini')}
             </p>
           </div>
 
@@ -151,7 +165,7 @@ export const CohortPresenceCard: React.FC<CohortPresenceCardProps> = ({
               )}
             </div>
             <p className="mt-1.5 text-[11px] text-[#64748B]">
-              Hover or tap a portrait to inspect pass
+              {tr('Hover or tap a portrait to inspect pass', 'Arahkan atau ketuk foto untuk melihat detail')}
             </p>
           </div>
         </div>
@@ -174,7 +188,7 @@ export const CohortPresenceCard: React.FC<CohortPresenceCardProps> = ({
                 className="pointer-events-none absolute top-0 z-10 -translate-x-1/2"
               >
                 <div className="relative rounded-full bg-[#0F172A] px-2.5 py-1 text-[10px] font-medium whitespace-nowrap text-white shadow-sm tabular-nums">
-                  {activeCohort.present}/{activeCohort.total} present
+                  {activeCohort.present}/{activeCohort.total} {tr('present', 'hadir')}
                   <span className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-[#0F172A]" />
                 </div>
               </motion.div>

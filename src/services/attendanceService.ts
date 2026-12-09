@@ -151,7 +151,7 @@ export async function fetchDashboardBootstrap(): Promise<DashboardBootstrapData>
       .from('scans')
       .select('*')
       .order('scanned_at', { ascending: false })
-      .limit(100),
+      .limit(250),
     client
       .from('leaves')
       .select(

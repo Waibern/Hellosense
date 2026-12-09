@@ -57,9 +57,11 @@ function RootNavigator() {
     transform: [{ scale: appScale.get() }],
   }));
 
+  const isScannerRoute = segments[0] === 'scanner';
+
   return (
     <View className="flex-1 bg-white">
-      <StatusBar style={showSplash ? 'light' : 'dark'} />
+      <StatusBar style={showSplash || isScannerRoute ? 'light' : 'dark'} animated />
       {hydrated ? (
         <Animated.View style={[{ flex: 1 }, appContainerStyle]}>
           <Stack

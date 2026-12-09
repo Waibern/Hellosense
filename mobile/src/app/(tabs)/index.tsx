@@ -53,14 +53,17 @@ export default function HomeScreen() {
     unreadCount,
     summaryThisMonth,
     markNotificationRead,
+    demoNow,
   } = useAttendance();
 
-  const [now, setNow] = useState(() => new Date());
+  const [tickNow, setTickNow] = useState(() => new Date());
 
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 15_000);
+    const id = setInterval(() => setTickNow(new Date()), 15_000);
     return () => clearInterval(id);
   }, []);
+
+  const now = demoNow ?? tickNow;
 
   const todayKey = formatDateKey(now);
   const pendingLeaveToday = leaves.find(
@@ -189,8 +192,6 @@ export default function HomeScreen() {
               onPress={() => {
                 if (isLeaveToday || isAlphaToday || pendingLeaveToday) {
                   router.push('/izin-sakit');
-                } else if (hasCheckedIn) {
-                  router.push('/(tabs)/riwayat');
                 } else {
                   router.push('/scanner');
                 }
@@ -216,7 +217,7 @@ export default function HomeScreen() {
       {/* Rounded White Body Sheet */}
       <View className="bg-white rounded-t-[28px] -mt-5 pt-6 px-5 pb-4">
         {/* Today's Status / Alpha Alert Strip */}
-        <Card className="p-4 mb-6 bg-slate-50/70 border-slate-200/80">
+        <Card className="p-4 mb-6 bg-[#F8FAFC] border-slate-200">
           <View className="flex-row items-center justify-between">
             <View className="flex-1 pr-3">
               <Text className="text-[12px] font-semibold uppercase tracking-wider text-slate-400">

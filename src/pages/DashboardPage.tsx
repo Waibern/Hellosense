@@ -28,6 +28,8 @@ import {
   YAxis,
 } from 'recharts';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatPresenceLabel, formatStationStatusLabel } from '@/lib/i18n';
 import { AvgCheckInChart } from '@/components/charts/AvgCheckInChart';
 import { OnTimeSparkline } from '@/components/charts/OnTimeSparkline';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
@@ -106,6 +108,7 @@ export const DashboardPage: React.FC = () => {
     toggleStationStatus,
     updateLeaveStatus,
   } = useAttendance();
+  const { language, tr } = useLanguage();
 
   const [classScope, setClassScope] = useState<string>('all');
   const [activePresenceKey, setActivePresenceKey] = useState<string | null>(null);
@@ -181,14 +184,14 @@ export const DashboardPage: React.FC = () => {
     return [
       {
         key: 'attendance',
-        name: 'Attendance',
+        name: tr('Attendance', 'Hadir'),
         count: counts.attendance,
         pct: toPct(counts.attendance),
         color: '#2D73DB',
       },
       {
         key: 'izin',
-        name: 'Izin',
+        name: tr('Izin', 'Izin'),
         count: counts.izin,
         pct: toPct(counts.izin),
         color: '#0F8F76',
@@ -202,20 +205,20 @@ export const DashboardPage: React.FC = () => {
       },
       {
         key: 'late',
-        name: 'Late',
+        name: tr('Late', 'Terlambat'),
         count: counts.late,
         pct: toPct(counts.late),
         color: '#F59E0B',
       },
       {
         key: 'sick',
-        name: 'Sick',
+        name: tr('Sick', 'Sakit'),
         count: counts.sick,
         pct: toPct(counts.sick),
         color: '#63A3F2',
       },
     ];
-  }, [scopedStudents, leaveRequests]);
+  }, [scopedStudents, leaveRequests, tr]);
 
   const activeDonutSlices = useMemo(() => {
     const nonZero = presenceBreakdown.filter((seg) => seg.count > 0);
@@ -223,13 +226,13 @@ export const DashboardPage: React.FC = () => {
     return [
       {
         key: 'empty',
-        name: 'No Students',
+        name: tr('No Students', 'Belum Ada Siswa'),
         count: 0,
         pct: 100,
         color: '#E2E8F0',
       },
     ];
-  }, [presenceBreakdown]);
+  }, [presenceBreakdown, tr]);
 
   const checkedInPct = useMemo(() => {
     if (!scopedStudents.length) return 0;
@@ -289,17 +292,17 @@ export const DashboardPage: React.FC = () => {
         <Card className="flex flex-col justify-between lg:col-span-3">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
-              <CardIconHeader icon={<Users className="size-4" />} title="Presence" />
+              <CardIconHeader icon={<Users className="size-4" />} title={tr('Presence', 'Kehadiran')} />
               <Select value={classScope} onValueChange={setClassScope}>
                 <SelectTrigger
                   className="h-7 w-auto min-w-[108px] max-w-[136px] shrink-0 whitespace-nowrap px-2.5 text-[11.5px] [&>span]:truncate"
-                  aria-label="Filter presence by class"
+                  aria-label={tr('Filter presence by class', 'Filter kehadiran per kelas')}
                 >
-                  <SelectValue placeholder="All Classes" />
+                  <SelectValue placeholder={tr('All Classes', 'Semua Kelas')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="all">All Classes</SelectItem>
+                    <SelectItem value="all">{tr('All Classes', 'Semua Kelas')}</SelectItem>
                     {classes.map((c) => (
                       <SelectItem key={c.id} value={c.name}>
                         {c.name}
@@ -373,7 +376,7 @@ export const DashboardPage: React.FC = () => {
                   className="text-[26px] leading-none font-normal tracking-[-0.03em] text-[#0F172A]"
                 />
                 <span className="mt-1 text-[10.5px] font-medium text-[#64748B]">
-                  {highlightedPresence ? highlightedPresence.name : 'Attendance'}
+                  {highlightedPresence ? highlightedPresence.name : tr('Attendance', 'Kehadiran')}
                 </span>
               </div>
             </div>
@@ -426,14 +429,14 @@ export const DashboardPage: React.FC = () => {
               <div className="flex items-center justify-between gap-2">
                 <CardIconHeader
                   icon={<CalendarClock className="size-4" />}
-                  title="Class Attendance %"
+                  title={tr('Class Attendance %', 'Persentase Kehadiran Kelas')}
                 />
                 <TabsList className="h-7 p-0.5">
                   <TabsTrigger value="chart" className="h-6 px-2.5 text-[11px]">
-                    Chart
+                    {tr('Chart', 'Grafik')}
                   </TabsTrigger>
                   <TabsTrigger value="table" className="h-6 px-2.5 text-[11px]">
-                    Table
+                    {tr('Table', 'Tabel')}
                   </TabsTrigger>
                 </TabsList>
               </div>
@@ -491,7 +494,7 @@ export const DashboardPage: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
                 <div className="flex items-center justify-between text-[11.5px] text-muted-foreground">
-                  <span>School average</span>
+                  <span>{tr('School average', 'Rata-rata sekolah')}</span>
                   <span className="font-semibold text-foreground tabular-nums">
                     {students.length
                       ? Math.round(
@@ -508,9 +511,9 @@ export const DashboardPage: React.FC = () => {
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="py-1.5">Class</TableHead>
-                      <TableHead className="py-1.5 text-right">Present</TableHead>
-                      <TableHead className="py-1.5 text-right">Rate</TableHead>
+                      <TableHead className="py-1.5">{tr('Class', 'Kelas')}</TableHead>
+                      <TableHead className="py-1.5 text-right">{tr('Present', 'Hadir')}</TableHead>
+                      <TableHead className="py-1.5 text-right">{tr('Rate', 'Persen')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -549,9 +552,9 @@ export const DashboardPage: React.FC = () => {
         <Card className="flex flex-col lg:col-span-4">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
-              <CardIconHeader icon={<AlertTriangle className="size-4" />} title="Action Queue" />
+              <CardIconHeader icon={<AlertTriangle className="size-4" />} title={tr('Action Queue', 'Antrean Aksi')} />
               <Badge variant="cobalt">
-                {pendingLeaves.length + alphaStudents.length + offlineStations.length + deniedEvents.length} Open
+                {pendingLeaves.length + alphaStudents.length + offlineStations.length + deniedEvents.length} {tr('Open', 'Aktif')}
               </Badge>
             </div>
           </CardHeader>
@@ -561,7 +564,7 @@ export const DashboardPage: React.FC = () => {
               <AccordionItem value="alpha">
                 <AccordionTrigger>
                   <span className="flex items-center gap-2">
-                    Unmarked / Alpha Today
+                    {tr('Unmarked / Alpha Today', 'Belum Absen / Alpha Hari Ini')}
                     <Badge variant={alphaStudents.length > 0 ? 'destructive' : 'secondary'}>
                       {alphaStudents.length}
                     </Badge>
@@ -569,7 +572,9 @@ export const DashboardPage: React.FC = () => {
                 </AccordionTrigger>
                 <AccordionContent>
                   {alphaStudents.length === 0 ? (
-                    <p className="text-[#64748B]">All absent students have notices.</p>
+                    <p className="text-[#64748B]">
+                      {tr('All absent students have notices.', 'Semua siswa tidak hadir sudah memiliki keterangan.')}
+                    </p>
                   ) : (
                     <div className="flex flex-col gap-2">
                       {alphaStudents.slice(0, 2).map((st) => (
@@ -625,13 +630,15 @@ export const DashboardPage: React.FC = () => {
               <AccordionItem value="leaves">
                 <AccordionTrigger>
                   <span className="flex items-center gap-2">
-                    Pending Leave Passes
+                    {tr('Pending Leave Passes', 'Izin Menunggu Persetujuan')}
                     <Badge variant="warning">{pendingLeaves.length}</Badge>
                   </span>
                 </AccordionTrigger>
                 <AccordionContent>
                   {pendingLeaves.length === 0 ? (
-                    <p className="text-[#64748B]">All leave requests reviewed.</p>
+                    <p className="text-[#64748B]">
+                      {tr('All leave requests reviewed.', 'Semua pengajuan izin sudah ditinjau.')}
+                    </p>
                   ) : (
                     <div className="flex flex-col gap-2">
                       {pendingLeaves.slice(0, 2).map((lv) => (
@@ -676,7 +683,7 @@ export const DashboardPage: React.FC = () => {
                         onClick={() => setActivePage('leaves')}
                         className="mt-1 h-7 justify-between px-2 text-[11.5px] font-medium text-primary"
                       >
-                        <span>Open Leave Requests</span>
+                        <span>{tr('Open Leave Requests', 'Buka Pengajuan Izin')}</span>
                         <ChevronRight data-icon="inline-end" />
                       </Button>
                     </div>
@@ -734,7 +741,7 @@ export const DashboardPage: React.FC = () => {
               <AccordionItem value="denied">
                 <AccordionTrigger>
                   <span className="flex items-center gap-2">
-                    Denied Scans
+                    {tr('Denied Scans', 'Pemindaian Ditolak')}
                     <Badge variant="destructive">{deniedEvents.length}</Badge>
                   </span>
                 </AccordionTrigger>
@@ -754,11 +761,13 @@ export const DashboardPage: React.FC = () => {
                         variant="outline"
                         onClick={() => setAddStudentModalOpen(true)}
                       >
-                        Add Student
+                        {tr('Add Student', 'Tambah Siswa')}
                       </Button>
                     </div>
                   ) : (
-                    <p className="text-[#64748B]">No denied QR scans logged.</p>
+                    <p className="text-[#64748B]">
+                      {tr('No denied QR scans logged.', 'Belum ada pemindaian QR yang ditolak.')}
+                    </p>
                   )}
                 </AccordionContent>
               </AccordionItem>
@@ -774,7 +783,7 @@ export const DashboardPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Bell className="size-4 text-white/95" />
                   <h2 className="text-[14.5px] font-medium tracking-[-0.015em] text-white">
-                    Daily Pulse
+                    {tr('Daily Pulse', 'Ringkasan Harian')}
                   </h2>
                 </div>
                 <TabsList className="bg-white/20 text-white/80">
@@ -782,13 +791,13 @@ export const DashboardPage: React.FC = () => {
                     value="pulse"
                     className="data-[state=active]:bg-white data-[state=active]:text-[#1D4ED8]"
                   >
-                    Today
+                    {tr('Today', 'Hari Ini')}
                   </TabsTrigger>
                   <TabsTrigger
                     value="policy"
                     className="data-[state=active]:bg-white data-[state=active]:text-[#1D4ED8]"
                   >
-                    Policy
+                    {tr('Policy', 'Kebijakan')}
                   </TabsTrigger>
                 </TabsList>
               </div>
@@ -796,13 +805,17 @@ export const DashboardPage: React.FC = () => {
               <TabsContent value="pulse" className="mt-4 flex flex-col gap-2.5">
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-[12px] border border-white/25 bg-white/15 px-3 py-2.5 backdrop-blur-xs">
-                    <p className="text-[10.5px] font-medium text-white/80">Checked In</p>
+                    <p className="text-[10.5px] font-medium text-white/80">
+                      {tr('Checked In', 'Hadir')}
+                    </p>
                     <p className="mt-0.5 text-[18px] font-semibold tracking-tight text-white tabular-nums">
                       {presentCount}
                     </p>
                   </div>
                   <div className="rounded-[12px] border border-white/25 bg-white/15 px-3 py-2.5 backdrop-blur-xs">
-                    <p className="text-[10.5px] font-medium text-white/80">Late</p>
+                    <p className="text-[10.5px] font-medium text-white/80">
+                      {tr('Late', 'Terlambat')}
+                    </p>
                     <p className="mt-0.5 text-[18px] font-semibold tracking-tight text-white tabular-nums">
                       {lateCount}
                     </p>
@@ -817,23 +830,23 @@ export const DashboardPage: React.FC = () => {
 
                 <div className="flex items-center justify-between gap-2 rounded-[12px] border border-white/25 bg-white/15 px-3 py-2.5 text-[12px] backdrop-blur-xs">
                   <span className="truncate font-medium text-white">
-                    Pending leave approvals
+                    {tr('Pending leave approvals', 'Izin menunggu persetujuan')}
                   </span>
                   <Badge className="shrink-0 bg-white/25 text-white hover:bg-white/30">
-                    {pendingLeaves.length} pending
+                    {pendingLeaves.length} {tr('pending', 'menunggu')}
                   </Badge>
                 </div>
               </TabsContent>
 
               <TabsContent value="policy" className="mt-4 flex flex-col gap-2">
                 <div className="flex items-center justify-between rounded-[12px] border border-white/25 bg-white/15 px-3 py-2 text-[12px] backdrop-blur-xs">
-                  <span className="text-white/85">Late Bell Cutoff</span>
+                  <span className="text-white/85">{tr('Late Bell Cutoff', 'Batas Terlambat')}</span>
                   <span className="font-semibold text-white tabular-nums">
                     {cutoffClock.time} {cutoffClock.period}
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-[12px] border border-white/25 bg-white/15 px-3 py-2 text-[12px] backdrop-blur-xs">
-                  <span className="text-white/85">Auto-Alpha Cutoff</span>
+                  <span className="text-white/85">{tr('Auto-Alpha Cutoff', 'Batas Auto-Alpha')}</span>
                   <span className="font-semibold text-white tabular-nums">
                     {alphaClock.time} {alphaClock.period}
                   </span>
@@ -842,7 +855,7 @@ export const DashboardPage: React.FC = () => {
                   <div className="flex items-center justify-between rounded-[12px] border border-white/25 bg-white/15 px-3 py-2 text-[12px] backdrop-blur-xs">
                     <span className="truncate text-white/85">{primaryGate.name}</span>
                     <span className="font-semibold text-[#A7F3D0]">
-                      {primaryGate.status}
+                      {formatStationStatusLabel(language, primaryGate.status)}
                     </span>
                   </div>
                 )}
@@ -855,7 +868,7 @@ export const DashboardPage: React.FC = () => {
                 className="flex-1 text-[12px] font-semibold"
                 onClick={() => setActivePage('attendance')}
               >
-                Open Attendance
+                {tr('Open Attendance', 'Buka Absensi')}
               </Button>
               <Button
                 size="icon"
@@ -877,19 +890,22 @@ export const DashboardPage: React.FC = () => {
         <Card className="lg:col-span-7">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardIconHeader icon={<ScanLine className="size-4" />} title="Live QR Scan Feed" />
+              <CardIconHeader icon={<ScanLine className="size-4" />} title={tr('Live QR Scan Feed', 'Log Pemindaian QR Langsung')} />
               <Sheet>
                 <SheetTrigger asChild>
                   <Button size="sm" variant="outline">
                     <PanelRightOpen className="size-3.5" />
-                    Full Log Drawer
+                    {tr('Full Log Drawer', 'Lihat Semua Log')}
                   </Button>
                 </SheetTrigger>
                 <SheetContent>
                   <SheetHeader>
-                    <SheetTitle>All Live QR Scan Events</SheetTitle>
+                    <SheetTitle>{tr('All Live QR Scan Events', 'Semua Log Pemindaian QR')}</SheetTitle>
                     <SheetDescription>
-                      Complete chronological mobile &amp; kiosk QR scans across every station.
+                      {tr(
+                        'Complete chronological mobile & kiosk QR scans across every station.',
+                        'Riwayat pemindaian QR mobile dan gerbang secara kronologis.'
+                      )}
                     </SheetDescription>
                   </SheetHeader>
                   <ScrollArea className="mt-4 flex-1 pr-3">
@@ -1003,13 +1019,13 @@ export const DashboardPage: React.FC = () => {
         <Card className="flex flex-col justify-between lg:col-span-5">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
-              <CardIconHeader icon={<Users className="size-4" />} title="Class Attendance" />
+              <CardIconHeader icon={<Users className="size-4" />} title={tr('Class Attendance', 'Kehadiran Per Kelas')} />
               <button
                 type="button"
                 onClick={() => setActivePage('students')}
                 className="inline-flex items-center gap-1 text-[12px] font-medium text-[#2D73DB] hover:underline"
               >
-                Directory <ArrowUpRight className="size-3.5" />
+                {tr('Directory', 'Direktori')} <ArrowUpRight className="size-3.5" />
               </button>
             </div>
           </CardHeader>
@@ -1057,7 +1073,7 @@ export const DashboardPage: React.FC = () => {
                                     onClick={() => markStudentAttendance(m.id, 'Punctual')}
                                     className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#0D8A5A] hover:bg-[#0D8A5A] hover:text-white"
                                   >
-                                    Present
+                                    {tr('Present', 'Hadir')}
                                   </button>
                                 )}
                                 <Badge
@@ -1069,7 +1085,7 @@ export const DashboardPage: React.FC = () => {
                                       : 'secondary'
                                   }
                                 >
-                                  {m.presence}
+                                  {formatPresenceLabel(language, m.presence)}
                                 </Badge>
                               </div>
                             </div>

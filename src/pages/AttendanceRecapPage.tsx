@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { fetchAttendanceRange } from '@/services/attendanceService';
 import type { AttendanceHistoryDbRow } from '@/lib/supabaseMappers';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
@@ -69,6 +70,7 @@ export const AttendanceRecapPage: React.FC = () => {
     approveAllPendingLeaves,
     approveRecap,
   } = useAttendance();
+  const { tr } = useLanguage();
 
   const [pickerMode, setPickerMode] = useState<DatePickerMode>('range');
   const [singleDate, setSingleDate] = useState<Date | undefined>(() => new Date());
@@ -279,9 +281,9 @@ export const AttendanceRecapPage: React.FC = () => {
                 <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#0D8A5A]">
                   <CalendarCheck2 className="size-4" />
                 </span>
-                Attendance Rate
+                {tr('Attendance Rate', 'Tingkat Kehadiran')}
               </span>
-              <Badge variant="softSuccess">Details</Badge>
+              <Badge variant="softSuccess">{tr('Details', 'Detail')}</Badge>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5">
@@ -315,9 +317,9 @@ export const AttendanceRecapPage: React.FC = () => {
                 <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#2D73DB]">
                   <PlaneTakeoff className="size-4" />
                 </span>
-                Excused Leave
+                {tr('Excused Leave', 'Izin')}
               </span>
-              <Badge variant="outline">{summary.excusedCount} requests</Badge>
+              <Badge variant="outline">{summary.excusedCount} {tr('requests', 'pengajuan')}</Badge>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5">
@@ -354,9 +356,9 @@ export const AttendanceRecapPage: React.FC = () => {
                 <span className="flex size-8 items-center justify-center rounded-full border border-[#E6EAF0] bg-[#F8FAFC] text-[#D13B38]">
                   <HeartPulse className="size-4" />
                 </span>
-                Sick Leave
+                {tr('Sick Leave', 'Sakit')}
               </span>
-              <Badge variant="softDestructive">{summary.sickCount} requests</Badge>
+              <Badge variant="softDestructive">{summary.sickCount} {tr('requests', 'pengajuan')}</Badge>
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5">
@@ -377,7 +379,7 @@ export const AttendanceRecapPage: React.FC = () => {
 
         <section className="hs-insight-hero flex flex-col justify-between p-5 text-white">
           <div className="relative z-10 flex items-center justify-between">
-            <span className="text-[14px] font-medium">Cycle Students</span>
+            <span className="text-[14px] font-medium">{tr('Cycle Students', 'Siswa Periode Ini')}</span>
             <Users className="h-4 w-4 text-white/90" />
           </div>
           <div className="relative z-10 mt-3 flex flex-wrap items-end justify-between gap-2">
@@ -393,7 +395,7 @@ export const AttendanceRecapPage: React.FC = () => {
               onClick={() => openBreakdown('attendance')}
               className="shrink-0"
             >
-              Breakdown
+              {tr('Breakdown', 'Rincian')}
             </Button>
           </div>
         </section>
@@ -409,10 +411,13 @@ export const AttendanceRecapPage: React.FC = () => {
               </span>
               <div>
                 <h2 className="text-[16px] font-semibold text-[#0F172A]">
-                  Student Attendance Recap
+                  {tr('Student Attendance Recap', 'Rekap Absensi Siswa')}
                 </h2>
                 <p className="text-[12px] text-[#64748B]">
-                  Click any student row or Detail button to inspect attendance, excused, and sick records.
+                  {tr(
+                    'Click any student row or Detail button to inspect attendance, excused, and sick records.',
+                    'Klik baris siswa atau tombol Detail untuk melihat catatan hadir, izin, dan sakit.'
+                  )}
                 </p>
               </div>
             </div>
@@ -428,11 +433,11 @@ export const AttendanceRecapPage: React.FC = () => {
                       : 'h-8 w-[150px] text-[12px]'
                   }
                 >
-                  <SelectValue placeholder="All Classes" />
+                  <SelectValue placeholder={tr('All Classes', 'Semua Kelas')} />
                 </SelectTrigger>
                 <SelectContent align="end">
                   <SelectGroup>
-                    <SelectItem value="All">All Classes</SelectItem>
+                    <SelectItem value="All">{tr('All Classes', 'Semua Kelas')}</SelectItem>
                     {classes.map((c) => (
                       <SelectItem key={c.id} value={c.name}>
                         {c.name}
@@ -450,8 +455,8 @@ export const AttendanceRecapPage: React.FC = () => {
                   if (v) setPickerMode(v as DatePickerMode);
                 }}
               >
-                <ToggleGroupItem value="single">Single Day</ToggleGroupItem>
-                <ToggleGroupItem value="range">Range</ToggleGroupItem>
+                <ToggleGroupItem value="single">{tr('Single Day', 'Satu Hari')}</ToggleGroupItem>
+                <ToggleGroupItem value="range">{tr('Range', 'Rentang')}</ToggleGroupItem>
               </ToggleGroup>
 
               {/* Shadcn Calendar Popover Picker */}
@@ -540,7 +545,7 @@ export const AttendanceRecapPage: React.FC = () => {
 
               <Button onClick={exportCsv} size="sm">
                 <Download className="size-4" />
-                Export CSV
+                {tr('Export CSV', 'Ekspor CSV')}
               </Button>
             </div>
           </div>
@@ -548,18 +553,18 @@ export const AttendanceRecapPage: React.FC = () => {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <Tabs value={filterTab} onValueChange={(v) => setFilterTab(v as RecapFilterTab)}>
               <TabsList>
-                <TabsTrigger value="all">All ({studentStats.length})</TabsTrigger>
+                <TabsTrigger value="all">{tr('All', 'Semua')} ({studentStats.length})</TabsTrigger>
                 <TabsTrigger value="excused">
-                  Excused ({studentStats.filter((r) => r.excusedDays > 0).length})
+                  {tr('Excused', 'Izin')} ({studentStats.filter((r) => r.excusedDays > 0).length})
                 </TabsTrigger>
                 <TabsTrigger value="sick">
-                  Sick ({studentStats.filter((r) => r.sickDays > 0).length})
+                  {tr('Sick', 'Sakit')} ({studentStats.filter((r) => r.sickDays > 0).length})
                 </TabsTrigger>
                 <TabsTrigger value="alpha">
                   Alpha ({studentStats.filter((r) => r.alphaDays > 0).length})
                 </TabsTrigger>
                 <TabsTrigger value="late">
-                  Late Arrivals ({studentStats.filter((r) => r.st.lateCountMonth > 0).length})
+                  {tr('Late Arrivals', 'Terlambat')} ({studentStats.filter((r) => r.st.lateCountMonth > 0).length})
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -573,7 +578,7 @@ export const AttendanceRecapPage: React.FC = () => {
               className="gap-1.5 text-[#0D8A5A] hover:border-[#0D8A5A]/50 hover:text-[#0D8A5A]"
             >
               <CheckCheck className="size-3.5" />
-              Approve Pending Leaves ({pendingLeaveRecapsCount})
+              {tr('Approve Pending Leaves', 'Setujui Izin Tertunda')} ({pendingLeaveRecapsCount})
             </Button>
           </div>
         </CardHeader>
@@ -582,14 +587,14 @@ export const AttendanceRecapPage: React.FC = () => {
           <Table className="min-w-[860px]">
             <TableHeader>
               <TableRow className="border-b border-[#F1F5F9] hover:bg-transparent">
-                <TableHead>Student</TableHead>
-                <TableHead>Attendance Rate</TableHead>
-                <TableHead>Excused</TableHead>
-                <TableHead>Sick</TableHead>
+                <TableHead>{tr('Student', 'Siswa')}</TableHead>
+                <TableHead>{tr('Attendance Rate', 'Tingkat Kehadiran')}</TableHead>
+                <TableHead>{tr('Excused', 'Izin')}</TableHead>
+                <TableHead>{tr('Sick', 'Sakit')}</TableHead>
                 <TableHead>Alpha</TableHead>
-                <TableHead>Late Flags</TableHead>
-                <TableHead>Sign-Off</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>{tr('Late Flags', 'Terlambat')}</TableHead>
+                <TableHead>{tr('Sign-Off', 'Status')}</TableHead>
+                <TableHead className="text-right">{tr('Action', 'Aksi')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

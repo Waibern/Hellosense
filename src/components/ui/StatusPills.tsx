@@ -1,4 +1,11 @@
 import React from 'react';
+import { useLanguage } from '@/context/LanguageContext';
+import {
+  formatAttendanceStatusLabel,
+  formatPresenceLabel,
+  formatStationStatusLabel,
+  formatStudentStatusLabel,
+} from '@/lib/i18n';
 import { AttendanceStatus, PresenceState, StationStatus, StudentStatus } from '@/types/attendance';
 import { cn } from '@/lib/utils';
 
@@ -6,6 +13,7 @@ export const PresencePill: React.FC<{ presence: PresenceState; className?: strin
   presence,
   className,
 }) => {
+  const { language } = useLanguage();
   const styles: Record<PresenceState, string> = {
     'Check-In': 'bg-[#0D8A5A] text-white',
     Absent: 'bg-[#D13B38] text-white',
@@ -19,7 +27,7 @@ export const PresencePill: React.FC<{ presence: PresenceState; className?: strin
         className
       )}
     >
-      {presence}
+      {formatPresenceLabel(language, presence)}
     </span>
   );
 };
@@ -28,6 +36,7 @@ export const AttendanceStatusPill: React.FC<{
   status: AttendanceStatus;
   className?: string;
 }> = ({ status, className }) => {
+  const { language } = useLanguage();
   const styles: Record<AttendanceStatus, string> = {
     'Late Check-in': 'bg-[#FDE047] text-[#422006]',
     Punctual: 'bg-[#0D8A5A] text-white',
@@ -45,7 +54,7 @@ export const AttendanceStatusPill: React.FC<{
         className
       )}
     >
-      {status}
+      {formatAttendanceStatusLabel(language, status)}
     </span>
   );
 };
@@ -54,6 +63,7 @@ export const StudentStatusPill: React.FC<{ status: StudentStatus; className?: st
   status,
   className,
 }) => {
+  const { language } = useLanguage();
   const styles: Record<StudentStatus, string> = {
     Active: 'bg-[#0D8A5A] text-white',
     Suspended: 'bg-[#D13B38] text-white',
@@ -68,7 +78,7 @@ export const StudentStatusPill: React.FC<{ status: StudentStatus; className?: st
         className
       )}
     >
-      {status}
+      {formatStudentStatusLabel(language, status)}
     </span>
   );
 };
@@ -77,6 +87,7 @@ export const StationStatusPill: React.FC<{ status: StationStatus; className?: st
   status,
   className,
 }) => {
+  const { language } = useLanguage();
   const styles: Record<StationStatus, string> = {
     Online: 'bg-[#0D8A5A] text-white',
     Degraded: 'bg-[#FDE047] text-[#422006]',
@@ -91,7 +102,7 @@ export const StationStatusPill: React.FC<{ status: StationStatus; className?: st
         className
       )}
     >
-      {status}
+      {formatStationStatusLabel(language, status)}
     </span>
   );
 };

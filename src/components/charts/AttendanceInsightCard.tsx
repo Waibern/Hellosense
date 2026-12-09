@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Check, CheckCircle2, ClipboardList, X } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ export const AttendanceInsightCard: React.FC<AttendanceInsightCardProps> = ({
   onOpenLeaveTab,
 }) => {
   const { leaveRequests, updateLeaveStatus, setActivePage } = useAttendance();
+  const { tr } = useLanguage();
 
   const pendingRequests = leaveRequests.filter(
     (lv) => lv.approvalStatus === 'Pending'
@@ -36,21 +38,21 @@ export const AttendanceInsightCard: React.FC<AttendanceInsightCardProps> = ({
         <div className="flex items-center gap-2">
           <ClipboardList className="size-4 shrink-0 text-white/95" aria-hidden="true" />
           <h2 className="apple-heading text-[14.5px] font-medium whitespace-nowrap text-white">
-            Leave Queue
+            {tr('Leave Queue', 'Antrean Izin')}
           </h2>
         </div>
 
         <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold text-white tabular-nums backdrop-blur-xs">
-          {pendingRequests.length} Pending
+          {pendingRequests.length} {tr('Pending', 'Menunggu')}
         </span>
       </div>
 
       {pendingRequests.length === 0 ? (
         <div className="relative z-10 my-auto flex flex-col items-center justify-center rounded-[16px] bg-white/15 px-4 py-6 text-center backdrop-blur-xs">
           <CheckCircle2 className="mb-2 size-7 text-white" />
-          <p className="text-[14px] font-semibold text-white">All Caught Up</p>
+          <p className="text-[14px] font-semibold text-white">{tr('All Caught Up', 'Semua Selesai')}</p>
           <p className="mt-1 text-[12px] text-white/85">
-            No pending sick or excused leave requests.
+            {tr('No pending sick or excused leave requests.', 'Tidak ada pengajuan sakit atau izin yang menunggu.')}
           </p>
         </div>
       ) : (
@@ -86,7 +88,7 @@ export const AttendanceInsightCard: React.FC<AttendanceInsightCardProps> = ({
                       variant={isSick ? 'softDestructive' : 'cobalt'}
                       className="shrink-0"
                     >
-                      {isSick ? 'Sick' : 'Excused'}
+                      {isSick ? tr('Sick', 'Sakit') : tr('Excused', 'Izin')}
                     </Badge>
                   </div>
 
@@ -96,22 +98,22 @@ export const AttendanceInsightCard: React.FC<AttendanceInsightCardProps> = ({
                       size="sm"
                       variant="ghost"
                       onClick={() => updateLeaveStatus(lv.id, 'Approved')}
-                      aria-label={`Approve ${lv.studentName}`}
+                      aria-label={tr(`Approve ${lv.studentName}`, `Setujui ${lv.studentName}`)}
                       className="h-7 flex-1 bg-[#0D8A5A] px-2 text-[11px] font-semibold text-white hover:bg-[#0B734B] hover:text-white"
                     >
                       <Check data-icon="inline-start" />
-                      Approve
+                      {tr('Approve', 'Setujui')}
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       onClick={() => updateLeaveStatus(lv.id, 'Declined')}
-                      aria-label={`Decline ${lv.studentName}`}
+                      aria-label={tr(`Decline ${lv.studentName}`, `Tolak ${lv.studentName}`)}
                       className="h-7 flex-1 border-[#FECACA] bg-[#FEF2F2] px-2 text-[11px] font-semibold text-[#D13B38] hover:border-[#D13B38] hover:bg-[#D13B38] hover:text-white"
                     >
                       <X data-icon="inline-start" />
-                      Decline
+                      {tr('Decline', 'Tolak')}
                     </Button>
                   </div>
                 </div>
@@ -129,7 +131,7 @@ export const AttendanceInsightCard: React.FC<AttendanceInsightCardProps> = ({
           onClick={() => setActivePage('leaves')}
           className="h-auto p-0 text-[11px] font-medium text-white/90 hover:bg-transparent hover:text-white hover:underline"
         >
-          Manage all leaves
+          {tr('Manage all leaves', 'Kelola semua izin')}
           <ArrowRight data-icon="inline-end" />
         </Button>
         {onOpenLeaveTab && (
@@ -140,7 +142,7 @@ export const AttendanceInsightCard: React.FC<AttendanceInsightCardProps> = ({
             onClick={handleOpenLeaves}
             className="h-auto p-0 text-[11px] font-medium text-white/85 hover:bg-transparent hover:text-white hover:underline"
           >
-            View tab
+            {tr('View tab', 'Lihat tab')}
           </Button>
         )}
       </div>

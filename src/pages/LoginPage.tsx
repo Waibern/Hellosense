@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   Mail,
+  X,
 } from 'lucide-react';
 import dashboardPreview from '@/assets/dashboard-ipad-preview.png';
 import dashboardLoopVideo from '@/assets/dashboard-ipad-loop.mp4';
@@ -20,6 +21,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DialogShell } from '@/components/ui/DialogShell';
+import { GitHubPill } from '@/components/ui/GitHubPill';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
@@ -74,7 +76,19 @@ export const LoginPage: React.FC = () => {
 
   const [termsOpen, setTermsOpen] = useState(false);
   const [headlineIndex, setHeadlineIndex] = useState(0);
+  const [tabletFocused, setTabletFocused] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    if (!tabletFocused) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTabletFocused(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [tabletFocused]);
 
   // Subtle pointer-reactive 3D tilt for the floating iPad showcase
   const rawTiltX = useMotionValue(0);
@@ -87,8 +101,10 @@ export const LoginPage: React.FC = () => {
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    rawTiltX.set(-ny * 8);
-    rawTiltY.set(nx * 10);
+    const factorX = tabletFocused ? 4 : 8;
+    const factorY = tabletFocused ? 5 : 10;
+    rawTiltX.set(-ny * factorX);
+    rawTiltY.set(nx * factorY);
   };
 
   const handleShowcasePointerLeave = () => {
@@ -140,15 +156,22 @@ export const LoginPage: React.FC = () => {
     ? { duration: 0.2 }
     : { type: 'spring' as const, bounce: 0, duration: 0.44 };
 
+  const showcaseTransition = reducedMotion
+    ? { duration: 0.2 }
+    : { duration: 0.64, ease: [0.22, 1, 0.36, 1] as const };
+
   return (
     <motion.div
       initial={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={springTransition}
-      className="grid min-h-dvh w-full grid-cols-1 bg-white lg:h-dvh lg:grid-cols-12 lg:overflow-hidden"
+      className="relative flex min-h-dvh w-full flex-col bg-white lg:h-dvh lg:flex-row lg:overflow-hidden"
     >
       {/* LEFT HALF: Pure White Full-Height Auth Column Built with shadcn/ui Primitives */}
-      <section className="flex min-h-dvh flex-col justify-between px-7 py-10 sm:px-14 sm:py-12 lg:col-span-6 lg:h-full lg:min-h-0 lg:px-16 xl:px-20">
+      <section
+        aria-hidden={tabletFocused || undefined}
+        className="flex min-h-dvh w-full flex-col justify-between px-7 py-10 sm:px-14 sm:py-12 lg:h-full lg:min-h-0 lg:w-1/2 lg:px-16 xl:px-20"
+      >
         {/* Top Brand Lockup — horizontally aligned with the form column */}
         <div className="mx-auto w-full max-w-[360px]">
           <div className="inline-flex items-center gap-2.5">
@@ -301,15 +324,30 @@ export const LoginPage: React.FC = () => {
               Terms of Use
             </Button>
           </p>
+          <div className="mt-4 lg:hidden">
+            <GitHubPill />
+          </div>
         </div>
       </section>
 
-      {/* RIGHT HALF: Full-Height Inset Royal-Blue Showcase Panel + 3D Tilted Obsidian iPad */}
-      <section className="hidden p-4 lg:col-span-6 lg:flex lg:h-full lg:p-5">
+      <GitHubPill className="fixed bottom-5 right-5 z-40 hidden lg:inline-flex" />
+
+      {/* RIGHT HALF: Full-Height Full-Bleed Royal-Blue Showcase Panel + 3D Tilted Obsidian iPad */}
+      <motion.section
+        initial={false}
+        animate={{ width: tabletFocused ? '100%' : '50%' }}
+        transition={showcaseTransition}
+        className="hidden min-h-dvh lg:absolute lg:inset-y-0 lg:right-0 lg:z-30 lg:flex lg:h-full"
+      >
         <div
           onPointerMove={handleShowcasePointerMove}
           onPointerLeave={handleShowcasePointerLeave}
-          className="relative flex flex-1 flex-col overflow-hidden rounded-[16px] p-10 text-white select-none xl:p-12"
+          onClick={() => {
+            if (tabletFocused) setTabletFocused(false);
+          }}
+          className={`relative flex flex-1 flex-col overflow-hidden rounded-none p-10 text-white select-none xl:p-12 ${
+            tabletFocused ? 'cursor-zoom-out' : ''
+          }`}
           style={{
             background:
               'linear-gradient(155deg, #0949B8 0%, #1562D8 48%, #2C7DF0 100%)',
@@ -377,49 +415,78 @@ export const LoginPage: React.FC = () => {
             </defs>
           </svg>
 
-          {/* Top-Left Title + Two-Line Headline */}
-          <div className="relative z-10 max-w-[320px]">
-            <p className="text-[16px] font-normal tracking-[-0.015em] text-white/95">
-              HelloSense Dashboard
-            </p>
+          {/* Top Header Row: Title + Two-Line Headline + Close Pill When Expanded */}
+          <div className="relative z-20 flex items-start justify-between gap-6">
+            <div className="max-w-[370px] xl:max-w-[420px]">
+              <p className="text-[16px] font-normal tracking-[-0.015em] text-white/95">
+                HelloSense Dashboard
+              </p>
 
-            <h2 className="mt-5 min-h-[82px] text-[30px] leading-[1.18] font-medium tracking-[-0.025em] text-white xl:text-[34px]">
-              <AnimatePresence mode="wait">
-                <motion.span
-                  key={headlineIndex}
-                  className="flex flex-wrap gap-x-[0.28em]"
+              <h2
+                className={`mt-4 min-h-[84px] leading-[1.16] font-medium tracking-[-0.025em] text-white transition-all duration-500 ${
+                  tabletFocused
+                    ? 'text-[26px] xl:text-[30px]'
+                    : 'mt-5 min-h-[92px] text-[34px] xl:text-[38px]'
+                }`}
+              >
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={headlineIndex}
+                    className="flex flex-wrap gap-x-[0.28em]"
+                  >
+                    {HERO_HEADLINES[headlineIndex].map((word, idx) => (
+                      <motion.span
+                        key={`${headlineIndex}-${word}-${idx}`}
+                        className="inline-block will-change-transform"
+                        initial={
+                          reducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: 14, filter: 'blur(8px)' }
+                        }
+                        animate={
+                          reducedMotion
+                            ? { opacity: 1 }
+                            : { opacity: 1, y: 0, filter: 'blur(0px)' }
+                        }
+                        exit={
+                          reducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: -14, filter: 'blur(8px)' }
+                        }
+                        transition={{
+                          duration: reducedMotion ? 0.18 : 0.42,
+                          delay: reducedMotion ? 0 : idx * 0.1,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                      >
+                        {word}
+                      </motion.span>
+                    ))}
+                  </motion.span>
+                </AnimatePresence>
+              </h2>
+            </div>
+
+            <AnimatePresence>
+              {tabletFocused && (
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setTabletFocused(false);
+                  }}
+                  aria-label="Back to sign in"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-white/12 px-4 py-2 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/22 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                 >
-                  {HERO_HEADLINES[headlineIndex].map((word, idx) => (
-                    <motion.span
-                      key={`${headlineIndex}-${word}-${idx}`}
-                      className="inline-block will-change-transform"
-                      initial={
-                        reducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: 14, filter: 'blur(8px)' }
-                      }
-                      animate={
-                        reducedMotion
-                          ? { opacity: 1 }
-                          : { opacity: 1, y: 0, filter: 'blur(0px)' }
-                      }
-                      exit={
-                        reducedMotion
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: -14, filter: 'blur(8px)' }
-                      }
-                      transition={{
-                        duration: reducedMotion ? 0.18 : 0.42,
-                        delay: reducedMotion ? 0 : idx * 0.1,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                    >
-                      {word}
-                    </motion.span>
-                  ))}
-                </motion.span>
-              </AnimatePresence>
-            </h2>
+                  <X className="size-4" aria-hidden="true" />
+                  <span>Back to sign in</span>
+                </motion.button>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Real 3D Tilted Obsidian iPad Pro Displaying Actual HelloSense Dashboard Screenshot */}
@@ -427,16 +494,27 @@ export const LoginPage: React.FC = () => {
             className="pointer-events-none absolute inset-0 z-10"
             style={{
               perspective: '1350px',
-              perspectiveOrigin: '38% 44%',
+              perspectiveOrigin: tabletFocused ? '50% 50%' : '38% 44%',
             }}
           >
             <motion.div
               initial={
                 reducedMotion
-                  ? { opacity: 0 }
+                  ? {
+                      opacity: 0,
+                      left: '98%',
+                      top: '64%',
+                      x: '-50%',
+                      y: '-50%',
+                      scale: 0.92,
+                    }
                   : {
                       opacity: 0,
-                      y: 28,
+                      left: '98%',
+                      top: '68%',
+                      x: '-50%',
+                      y: '-50%',
+                      scale: 0.92,
                       rotateX: 26,
                       rotateY: -30,
                       rotateZ: 26,
@@ -444,18 +522,67 @@ export const LoginPage: React.FC = () => {
               }
               animate={
                 reducedMotion
-                  ? { opacity: 1 }
-                  : {
+                  ? {
                       opacity: 1,
-                      y: 0,
-                      rotateX: 18,
-                      rotateY: -22,
-                      rotateZ: 21,
+                      left: tabletFocused ? '50%' : '98%',
+                      top: tabletFocused ? '56%' : '64%',
+                      x: '-50%',
+                      y: '-50%',
+                      scale: tabletFocused ? 1 : 0.92,
+                      rotateX: 0,
+                      rotateY: 0,
+                      rotateZ: 0,
                     }
+                  : tabletFocused
+                    ? {
+                        opacity: 1,
+                        left: '50%',
+                        top: '56%',
+                        x: '-50%',
+                        y: '-50%',
+                        scale: 1,
+                        rotateX: 0,
+                        rotateY: 0,
+                        rotateZ: 0,
+                      }
+                    : {
+                        opacity: 1,
+                        left: '98%',
+                        top: '64%',
+                        x: '-50%',
+                        y: '-50%',
+                        scale: 0.92,
+                        rotateX: 18,
+                        rotateY: -22,
+                        rotateZ: 21,
+                      }
               }
-              transition={springTransition}
-              className="pointer-events-auto absolute top-[17%] left-[56%] w-[max(122%,76vh)] origin-top-left"
-              style={{ transformStyle: 'preserve-3d' }}
+              transition={showcaseTransition}
+              onClick={(e) => {
+                e.stopPropagation();
+                setTabletFocused((v) => !v);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setTabletFocused((v) => !v);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-expanded={tabletFocused}
+              aria-label={
+                tabletFocused
+                  ? 'Exit full-screen dashboard preview'
+                  : 'Expand dashboard preview to center'
+              }
+              className={`pointer-events-auto absolute w-[min(74vw,980px)] focus-visible:outline-none ${
+                tabletFocused ? 'cursor-zoom-out' : 'cursor-pointer'
+              }`}
+              style={{
+                transformStyle: 'preserve-3d',
+                transformOrigin: 'center center',
+              }}
             >
               {/* Interactive pointer tilt wrapper */}
               <motion.div
@@ -469,27 +596,41 @@ export const LoginPage: React.FC = () => {
                 {/* Grounded 3D Cast Shadow floating behind the tablet */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#02123A]/60 blur-[34px]"
+                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#02123A]/60 blur-[34px] transition-transform duration-500"
                   style={{
-                    transform: 'translate3d(-24px, 40px, -44px) scale(0.96)',
+                    transform: tabletFocused
+                      ? 'translate3d(0px, 32px, -44px) scale(0.97)'
+                      : 'translate3d(-24px, 40px, -44px) scale(0.96)',
                   }}
                 />
 
                 {/* 3D Extruded Brushed Aluminum Chassis Thickness Layers */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#64748B] via-[#1E293B] to-[#090D16] ring-1 ring-white/15"
-                  style={{ transform: 'translate3d(-7px, 7px, -11px)' }}
+                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#64748B] via-[#1E293B] to-[#090D16] ring-1 ring-white/15 transition-transform duration-500"
+                  style={{
+                    transform: tabletFocused
+                      ? 'translate3d(0px, 4px, -11px)'
+                      : 'translate3d(-7px, 7px, -11px)',
+                  }}
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#94A3B8] via-[#334155] to-[#0F172A] ring-1 ring-white/20"
-                  style={{ transform: 'translate3d(-4px, 4px, -6px)' }}
+                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#94A3B8] via-[#334155] to-[#0F172A] ring-1 ring-white/20 transition-transform duration-500"
+                  style={{
+                    transform: tabletFocused
+                      ? 'translate3d(0px, 2px, -6px)'
+                      : 'translate3d(-4px, 4px, -6px)',
+                  }}
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#CBD5E1]/70 via-[#475569] to-[#111827]"
-                  style={{ transform: 'translate3d(-2px, 2px, -3px)' }}
+                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#CBD5E1]/70 via-[#475569] to-[#111827] transition-transform duration-500"
+                  style={{
+                    transform: tabletFocused
+                      ? 'translate3d(0px, 1px, -3px)'
+                      : 'translate3d(-2px, 2px, -3px)',
+                  }}
                 />
 
                 {/* Metallic Outer Frame Rim + Chamfered Highlight */}
@@ -543,7 +684,7 @@ export const LoginPage: React.FC = () => {
             </motion.div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* Forgot Password Dialog (shadcn DialogShell + Field + Input + Alert + Button) */}
       <DialogShell

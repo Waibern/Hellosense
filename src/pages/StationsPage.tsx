@@ -13,6 +13,8 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatStationStatusLabel } from '@/lib/i18n';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { StationStatusPill } from '@/components/ui/StatusPills';
@@ -85,6 +87,7 @@ export const StationsPage: React.FC = () => {
     setStationRefreshInterval,
     setSelectedStudentId,
   } = useAttendance();
+  const { language, tr } = useLanguage();
 
   const gate = stations[0];
 
@@ -209,9 +212,9 @@ export const StationsPage: React.FC = () => {
           <CardHeader className="flex-row items-start justify-between gap-2">
             <CardIconHeader
               icon={<Activity />}
-              title="Gate QR Throughput"
+              title={tr('Gate QR Throughput', 'Trafik QR Gerbang')}
             />
-            <Badge variant="outline">Today · 24h</Badge>
+            <Badge variant="outline">{tr('Today · 24h', 'Hari Ini · 24j')}</Badge>
           </CardHeader>
 
           <CardContent className="grid grid-cols-1 items-end gap-5 sm:grid-cols-12">
@@ -220,91 +223,114 @@ export const StationsPage: React.FC = () => {
                 <div className="text-[36px] leading-none font-normal tracking-[-0.03em] text-[#0F172A] tabular-nums">
                   {gate.scansToday}
                 </div>
-                <p className="mt-1.5 text-[12px] text-[#64748B]">Gate Scans Today</p>
+                <p className="mt-1.5 text-[12px] text-[#64748B]">
+                  {tr('Gate Scans Today', 'Pemindaian Gerbang Hari Ini')}
+                </p>
               </div>
               <div className="flex items-center gap-4">
                 <div>
                   <div className="text-[18px] leading-none font-medium text-[#0D8A5A] tabular-nums">
                     {isOnline ? `${gate.scanSuccessRate}%` : '0%'}
                   </div>
-                  <p className="mt-1 text-[11px] text-[#64748B]">Success Rate</p>
+                  <p className="mt-1 text-[11px] text-[#64748B]">
+                    {tr('Success Rate', 'Tingkat Berhasil')}
+                  </p>
                 </div>
                 <Separator orientation="vertical" className="h-7" />
                 <div>
                   <div className="text-[18px] leading-none font-medium text-[#D13B38] tabular-nums">
                     {deniedCount}
                   </div>
-                  <p className="mt-1 text-[11px] text-[#64748B]">Denied</p>
+                  <p className="mt-1 text-[11px] text-[#64748B]">{tr('Denied', 'Ditolak')}</p>
                 </div>
               </div>
             </div>
 
-            <div className="flex h-[126px] items-end gap-2 sm:col-span-7">
-              {throughputSeries.map((pt, idx) => {
-                const heightPct = Math.max(16, Math.round((pt.scans / maxChartScans) * 100));
-                const active = idx === activeChartIdx;
-                return (
-                  <button
-                    key={pt.hour}
-                    type="button"
-                    onClick={() => setActiveChartIdx(idx)}
-                    aria-label={`${pt.hour}: ${pt.scans} QR scans`}
-                    className="group flex flex-1 flex-col items-center gap-1.5"
-                  >
-                    <span
-                      className={cn(
-                        'text-[10.5px] font-medium tabular-nums transition-opacity',
-                        active
-                          ? 'text-[#0F172A] opacity-100'
-                          : 'text-[#64748B] opacity-0 group-hover:opacity-100'
-                      )}
+            <div className="flex flex-col gap-2 sm:col-span-7">
+              <div className="flex items-center justify-between text-[11px] text-[#64748B]">
+                <span>{tr('Scans per hour (WIB)', 'Jumlah scan per jam (WIB)')}</span>
+                {throughputSeries[activeChartIdx] && (
+                  <span className="font-semibold text-[#0F172A] tabular-nums">
+                    {throughputSeries[activeChartIdx].windowLabel} ·{' '}
+                    {throughputSeries[activeChartIdx].scans}{' '}
+                    {tr('scans', 'scan')}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex h-[126px] items-end gap-2">
+                {throughputSeries.map((pt, idx) => {
+                  const heightPct = Math.max(16, Math.round((pt.scans / maxChartScans) * 100));
+                  const active = idx === activeChartIdx;
+                  return (
+                    <button
+                      key={pt.hour}
+                      type="button"
+                      onClick={() => setActiveChartIdx(idx)}
+                      aria-label={`${pt.windowLabel}: ${pt.scans} QR scans`}
+                      className="group flex flex-1 flex-col items-center gap-1.5"
                     >
-                      {pt.scans}
-                    </span>
-                    <div className="flex h-[82px] w-full items-end">
-                      <div
+                      <span
                         className={cn(
-                          'w-full rounded-t-[8px] rounded-b-[4px] transition-all duration-200',
+                          'text-[10.5px] font-medium tabular-nums transition-opacity',
                           active
-                            ? 'bg-[#2D73DB] shadow-[0_4px_12px_rgba(45,115,219,0.28)]'
-                            : 'bg-[#E2E8F0] group-hover:bg-[#93C5FD]'
+                            ? 'text-[#0F172A] opacity-100'
+                            : pt.scans > 0
+                              ? 'text-[#64748B] opacity-80 group-hover:opacity-100'
+                              : 'text-[#94A3B8] opacity-0 group-hover:opacity-100'
                         )}
-                        style={{ height: `${heightPct}%` }}
-                      />
-                    </div>
-                    <span
-                      className={cn(
-                        'text-[11px] font-medium',
-                        active ? 'text-[#2D73DB]' : 'text-[#64748B]'
-                      )}
-                    >
-                      {pt.hour}
-                    </span>
-                  </button>
-                );
-              })}
+                      >
+                        {pt.scans}
+                      </span>
+                      <div className="flex h-[82px] w-full items-end">
+                        <div
+                          className={cn(
+                            'w-full rounded-t-[8px] rounded-b-[4px] transition-all duration-200',
+                            active
+                              ? 'bg-[#2D73DB] shadow-[0_4px_12px_rgba(45,115,219,0.28)]'
+                              : 'bg-[#E2E8F0] group-hover:bg-[#93C5FD]'
+                          )}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                      </div>
+                      <span
+                        className={cn(
+                          'text-[10.5px] font-medium tabular-nums',
+                          active ? 'text-[#2D73DB]' : 'text-[#64748B]'
+                        )}
+                      >
+                        {pt.hour}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </CardContent>
         </Card>
 
         <Card className="flex h-full flex-col justify-between lg:col-span-3">
           <CardHeader>
-            <CardIconHeader icon={<QrCode className="h-4 w-4" />} title="Verify Latency" />
+            <CardIconHeader icon={<QrCode className="h-4 w-4" />} title={tr('Verify Latency', 'Latensi Verifikasi')} />
             <div className="mt-4 flex items-center gap-2.5">
               <span className="text-[36px] leading-none font-normal tracking-[-0.03em] text-[#0F172A] tabular-nums">
                 {isOnline ? `${gate.latencyMs}ms` : '—'}
               </span>
               <Badge variant={isOnline ? 'default' : 'secondary'}>
-                {isOnline ? 'Fast' : 'Paused'}
+                {isOnline ? tr('Fast', 'Cepat') : tr('Paused', 'Dijeda')}
               </Badge>
             </div>
           </CardHeader>
 
           <CardContent>
             <div className="flex items-center justify-between text-[12px] text-[#64748B]">
-              <span>HMAC Signing</span>
+              <span>{tr('HMAC Signing', 'Tanda Tangan HMAC')}</span>
               <span className="font-medium text-[#0F172A]">
-                {mintError ? 'Error' : isOnline ? `Active (${nonce})` : 'Paused'}
+                {mintError
+                  ? tr('Error', 'Galat')
+                  : isOnline
+                    ? `${tr('Active', 'Aktif')} (${nonce})`
+                    : tr('Paused', 'Dijeda')}
               </span>
             </div>
           </CardContent>
@@ -315,10 +341,12 @@ export const StationsPage: React.FC = () => {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Maximize2 className="h-4 w-4 text-white/95" />
-                <h2 className="text-[15px] font-medium text-white">Gate Display</h2>
+                <h2 className="text-[15px] font-medium text-white">
+                  {tr('Gate Display', 'Tampilan Gerbang')}
+                </h2>
               </div>
               <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-medium">
-                {gate.status}
+                {formatStationStatusLabel(language, gate.status)}
               </span>
             </div>
 
@@ -335,7 +363,7 @@ export const StationsPage: React.FC = () => {
           <div className="relative z-10 mt-6 flex flex-wrap gap-2">
             <Button size="sm" variant="white" onClick={openFullscreen}>
               <Maximize2 className="size-3.5" />
-              Fullscreen QR
+              {tr('Fullscreen QR', 'QR Layar Penuh')}
             </Button>
             <Button
               size="sm"
@@ -344,7 +372,7 @@ export const StationsPage: React.FC = () => {
               className="border border-white/35 bg-white/15 text-white hover:bg-white/25 hover:text-white"
             >
               <Power className="size-3.5" />
-              {isOnline ? 'Pause' : 'Enable'}
+              {isOnline ? tr('Pause', 'Jeda') : tr('Enable', 'Aktifkan')}
             </Button>
           </div>
         </section>
@@ -394,7 +422,7 @@ export const StationsPage: React.FC = () => {
 
                   <span className="mt-3 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#64748B] transition-colors group-hover:text-[#2D73DB]">
                     <Maximize2 className="size-3.5" />
-                    Click QR for Fullscreen
+                    {tr('Click QR for Fullscreen', 'Klik QR untuk Layar Penuh')}
                   </span>
                 </button>
               </TooltipTrigger>
@@ -437,15 +465,17 @@ export const StationsPage: React.FC = () => {
                   <Clock className="size-4" />
                 </span>
                 <div>
-                  <CardTitle>Last Scanned</CardTitle>
-                  <CardDescription>Most recent student check-in at {gate.name}</CardDescription>
+                  <CardTitle>{tr('Last Scanned', 'Pemindaian Terakhir')}</CardTitle>
+                  <CardDescription>
+                    {tr(`Most recent student check-in at ${gate.name}`, `Check-in siswa terbaru di ${gate.name}`)}
+                  </CardDescription>
                 </div>
               </div>
 
               <Sheet>
                 <SheetTrigger asChild>
                   <Button size="sm" variant="outline">
-                    All Logs ({stationEvents.length})
+                    {tr('All Logs', 'Semua Log')} ({stationEvents.length})
                     <ArrowUpRight className="size-3.5" />
                   </Button>
                 </SheetTrigger>
@@ -640,8 +670,10 @@ export const StationsPage: React.FC = () => {
                   <Settings2 className="size-4" />
                 </span>
                 <div>
-                  <CardTitle>Gate Configuration</CardTitle>
-                  <CardDescription>QR mode, rotation speed, and gate direction</CardDescription>
+                  <CardTitle>{tr('Gate Configuration', 'Konfigurasi Gerbang')}</CardTitle>
+                  <CardDescription>
+                    {tr('QR mode, rotation speed, and gate direction', 'Mode QR, kecepatan rotasi, dan arah gerbang')}
+                  </CardDescription>
                 </div>
               </div>
 

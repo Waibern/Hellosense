@@ -1,5 +1,4 @@
 import React from 'react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarTheme } from '@/lib/avatarThemes';
 import { cn } from '@/lib/utils';
 import type { UserGender } from '@/types/attendance';
@@ -13,7 +12,7 @@ interface PortraitAvatarProps {
   className?: string;
 }
 
-export const PortraitAvatar: React.FC<PortraitAvatarProps> = ({
+export const PortraitAvatar: React.FC<PortraitAvatarProps> = React.memo(({
   seed,
   gender,
   name,
@@ -27,14 +26,13 @@ export const PortraitAvatar: React.FC<PortraitAvatarProps> = ({
 
   return (
     <div className={cn('relative inline-flex shrink-0 select-none', dims, className)}>
-      <Avatar className="h-full w-full border border-[#E6EAF0]">
-        <AvatarFallback className="bg-transparent p-0">
-          <svg
-            viewBox="0 0 64 64"
-            className="h-full w-full object-cover"
-            role="img"
-            aria-label={name}
-          >
+      <span className="relative flex size-full shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E6EAF0] bg-transparent">
+        <svg
+          viewBox="0 0 64 64"
+          className="h-full w-full object-cover"
+          role="img"
+          aria-label={name}
+        >
             <rect width="64" height="64" rx="32" fill={theme.bg} />
 
             {/* Female back hair / hijab layer */}
@@ -153,8 +151,7 @@ export const PortraitAvatar: React.FC<PortraitAvatarProps> = ({
               strokeLinecap="round"
             />
           </svg>
-        </AvatarFallback>
-      </Avatar>
+      </span>
 
       {verified && (
         <span
@@ -174,4 +171,5 @@ export const PortraitAvatar: React.FC<PortraitAvatarProps> = ({
       )}
     </div>
   );
-};
+});
+PortraitAvatar.displayName = 'PortraitAvatar';

@@ -232,7 +232,7 @@ export default function KalenderScreen() {
         </View>
 
         {/* Selected Day Attendance Detail */}
-        <Card className="p-5 mt-5 bg-slate-50/60">
+        <Card className="p-5 mt-5 bg-[#F8FAFC]">
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-1 pr-2">
               <Text className="text-[12px] font-semibold text-slate-400 uppercase tracking-wider">

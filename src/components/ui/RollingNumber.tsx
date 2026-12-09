@@ -47,17 +47,17 @@ export const RollingDigit: React.FC<RollingDigitProps> = ({
           initial={
             reducedMotion
               ? { opacity: 0 }
-              : { y: '44%', opacity: 0, filter: 'blur(2.5px)' }
+              : { y: '44%', opacity: 0 }
           }
           animate={
             reducedMotion
               ? { opacity: 1 }
-              : { y: '0%', opacity: 1, filter: 'blur(0px)' }
+              : { y: '0%', opacity: 1 }
           }
           exit={
             reducedMotion
               ? { opacity: 0 }
-              : { y: '-44%', opacity: 0, filter: 'blur(2.5px)' }
+              : { y: '-44%', opacity: 0 }
           }
           transition={
             reducedMotion
@@ -119,9 +119,9 @@ const OdometerDigit: React.FC<OdometerDigitProps> = ({
         initial={
           reducedMotion || !animateOnMount
             ? false
-            : { y: `${-initialPos * 5}%`, filter: 'blur(2px)' }
+            : { y: `${-initialPos * 5}%` }
         }
-        animate={{ y: `${-targetPos * 5}%`, filter: 'blur(0px)' }}
+        animate={{ y: `${-targetPos * 5}%` }}
         transition={
           reducedMotion
             ? { duration: 0.14 }

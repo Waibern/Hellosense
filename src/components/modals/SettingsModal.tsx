@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import {
   Check,
+  Languages,
   Plus,
   Trash2,
   TvMinimalPlay,
   UserPlus,
   Users,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { DialogShell } from '@/components/ui/DialogShell';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +27,7 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { formatAlphaCutoffLabel, formatBellCutoffLabel } from '@/lib/attendanceMetrics';
+import { type AppLanguage, formatGenderLabel, formatStaffRoleLabel } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { StaffRole, UserGender } from '@/types/attendance';
 
@@ -32,6 +36,11 @@ const STAFF_ROLES: StaffRole[] = [
   'Coordinator',
   'Homeroom Teacher',
   'Gate Officer',
+];
+
+const LANGUAGE_OPTIONS: Array<{ id: AppLanguage; label: string; nativeLabel: string }> = [
+  { id: 'en', label: 'English', nativeLabel: 'EN' },
+  { id: 'id', label: 'Bahasa Indonesia', nativeLabel: 'ID' },
 ];
 
 interface SettingsModalProps {
@@ -52,6 +61,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setManageClassesModalOpen,
     setKioskOpen,
   } = useAttendance();
+  const { language, setLanguage, tr } = useLanguage();
 
   const [addingStaff, setAddingStaff] = useState(false);
   const [name, setName] = useState('');
@@ -62,17 +72,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const handleLanguageChange = (next: AppLanguage) => {
+    if (next === language) return;
+    setLanguage(next);
+    toast.success(
+      next === 'id' ? 'Bahasa diubah ke Bahasa Indonesia' : 'Language switched to English'
+    );
+  };
+
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
     const cleanEmail = email.trim();
     const cleanPassword = password.trim();
     if (!cleanName || !cleanEmail) {
-      setErrorMsg('Please enter both name and email.');
+      setErrorMsg(tr('Please enter both name and email.', 'Masukkan nama dan email.'));
       return;
     }
     if (cleanPassword.length < 6) {
-      setErrorMsg('Password must be at least 6 characters.');
+      setErrorMsg(
+        tr('Password must be at least 6 characters.', 'Kata sandi minimal 6 karakter.')
+      );
       return;
     }
 
@@ -109,19 +129,72 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
         onOpenChange(next);
       }}
-      title="Settings"
-      description="Manage staff accounts and workspace preferences."
+      title={tr('Settings', 'Pengaturan')}
+      description={tr(
+        'Manage staff accounts, language, and workspace preferences.',
+        'Kelola akun staf, bahasa, dan preferensi ruang kerja.'
+      )}
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-5">
+        <section className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border bg-secondary/40 px-3.5 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Languages className="size-4" />
+              </span>
+              <div>
+                <h3 className="text-[13px] font-semibold text-foreground">
+                  {tr('Language', 'Bahasa')}
+                </h3>
+                <p className="text-[11.5px] text-muted-foreground">
+                  {tr('Switch dashboard interface language', 'Pilih bahasa tampilan dashboard')}
+                </p>
+              </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label={tr('Select dashboard language', 'Pilih bahasa dashboard')}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const selected = language === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleLanguageChange(opt.id)}
+                    className={cn(
+                      'apple-press inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors',
+                      selected
+                        ? 'bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(45,115,219,0.25)]'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    <span className="text-[10px] font-semibold opacity-80">{opt.nativeLabel}</span>
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <Separator />
+
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-[13px] font-semibold text-foreground">
-                Staff Accounts
+                {tr('Staff Accounts', 'Akun Staf')}
               </h3>
               <p className="text-[11.5px] text-muted-foreground">
-                Provision or remove staff accounts in Supabase Auth.
+                {tr(
+                  'Provision or remove staff accounts in Supabase Auth.',
+                  'Tambah atau hapus akun staf di Supabase Auth.'
+                )}
               </p>
             </div>
             <Button
@@ -134,7 +207,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }}
             >
               <UserPlus className="size-3.5" />
-              {addingStaff ? 'Cancel' : 'New Staff'}
+              {addingStaff ? tr('Cancel', 'Batal') : tr('New Staff', 'Tambah Staf')}
             </Button>
           </div>
 
@@ -146,28 +219,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div className="space-y-1 sm:col-span-2">
                   <label className="text-[11px] font-medium text-muted-foreground">
-                    Full Name
+                    {tr('Full Name', 'Nama Lengkap')}
                   </label>
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Clara Lin"
+                    placeholder={tr('e.g. Clara Lin', 'cth. Clara Lin')}
                     autoFocus
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[11px] font-medium text-muted-foreground">
-                    Role
+                    {tr('Role', 'Peran')}
                   </label>
                   <Select value={role} onValueChange={(v) => setRole(v as StaffRole)}>
-                    <SelectTrigger aria-label="Staff role">
+                    <SelectTrigger aria-label={tr('Staff role', 'Peran staf')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
                         {STAFF_ROLES.map((r) => (
                           <SelectItem key={r} value={r}>
-                            {r}
+                            {formatStaffRoleLabel(language, r)}
                           </SelectItem>
                         ))}
                       </SelectGroup>
@@ -176,16 +249,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="space-y-1">
                   <label className="text-[11px] font-medium text-muted-foreground">
-                    Gender
+                    {tr('Gender', 'Jenis Kelamin')}
                   </label>
                   <Select value={gender} onValueChange={(v) => setGender(v as UserGender)}>
-                    <SelectTrigger aria-label="Staff gender">
+                    <SelectTrigger aria-label={tr('Staff gender', 'Jenis kelamin staf')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value="Female">Female</SelectItem>
-                        <SelectItem value="Male">Male</SelectItem>
+                        <SelectItem value="Female">
+                          {formatGenderLabel(language, 'Female')}
+                        </SelectItem>
+                        <SelectItem value="Male">
+                          {formatGenderLabel(language, 'Male')}
+                        </SelectItem>
                       </SelectGroup>
                     </SelectContent>
                   </Select>
@@ -195,7 +272,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div className="space-y-1">
                   <label className="text-[11px] font-medium text-muted-foreground">
-                    School Email
+                    {tr('School Email', 'Email Sekolah')}
                   </label>
                   <Input
                     type="email"
@@ -206,13 +283,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <div className="space-y-1">
                   <label className="text-[11px] font-medium text-muted-foreground">
-                    Initial Password
+                    {tr('Initial Password', 'Kata Sandi Awal')}
                   </label>
                   <Input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min 6 characters"
+                    placeholder={tr('Min 6 characters', 'Min. 6 karakter')}
                   />
                 </div>
               </div>
@@ -224,7 +301,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex justify-end">
                 <Button type="submit" size="sm" disabled={submitting}>
                   <Plus className="size-3.5" />
-                  {submitting ? 'Creating...' : 'Create Staff'}
+                  {submitting
+                    ? tr('Creating...', 'Membuat...')
+                    : tr('Create Staff', 'Buat Akun Staf')}
                 </Button>
               </div>
             </form>
@@ -258,7 +337,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             {member.name}
                           </span>
                           <Badge variant={isActive ? 'cobalt' : 'secondary'}>
-                            {member.role}
+                            {formatStaffRoleLabel(language, member.role)}
                           </Badge>
                         </div>
                         <p className="truncate text-[11px] text-muted-foreground">
@@ -271,14 +350,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {isActive ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-primary shadow-2xs">
                           <Check className="size-3" />
-                          Signed In
+                          {tr('Signed In', 'Sedang Masuk')}
                         </span>
                       ) : (
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          aria-label={`Remove ${member.name}`}
+                          aria-label={tr(`Remove ${member.name}`, `Hapus ${member.name}`)}
                           onClick={() => removeStaff(member.id)}
                           className="size-7 text-muted-foreground hover:bg-[#FEF2F2] hover:text-destructive"
                         >
@@ -298,13 +377,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <section className="space-y-2.5">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex items-center justify-between rounded-[14px] border border-border bg-secondary/40 px-3.5 py-2.5 text-[12.5px]">
-              <span className="text-muted-foreground">Bell Late Cutoff</span>
+              <span className="text-muted-foreground">
+                {tr('Bell Late Cutoff', 'Batas Terlambat Bel')}
+              </span>
               <span className="font-semibold text-foreground tabular-nums">
                 {formatBellCutoffLabel(bellSchedule)}
               </span>
             </div>
             <div className="flex items-center justify-between rounded-[14px] border border-border bg-secondary/40 px-3.5 py-2.5 text-[12.5px]">
-              <span className="text-muted-foreground">Auto-Alpha Cutoff</span>
+              <span className="text-muted-foreground">
+                {tr('Auto-Alpha Cutoff', 'Batas Auto-Alpha')}
+              </span>
               <span className="font-semibold text-[#D13B38] tabular-nums">
                 {formatAlphaCutoffLabel(bellSchedule)}
               </span>
@@ -322,7 +405,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }}
             >
               <Users className="size-4 text-primary" />
-              Manage Classes
+              {tr('Manage Classes', 'Kelola Kelas')}
             </Button>
             <Button
               type="button"
@@ -334,7 +417,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }}
             >
               <TvMinimalPlay className="size-4 text-primary" />
-              Launch QR Kiosk Display
+              {tr('Launch QR Kiosk Display', 'Buka Layar QR Gerbang')}
             </Button>
           </div>
         </section>

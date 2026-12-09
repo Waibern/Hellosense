@@ -182,6 +182,9 @@ interface AttendanceContextValue {
   approveAllVerifiedRecaps: () => Promise<void>;
   unreadAlertsCount: number;
   clearUnreadAlerts: () => void;
+  demoNow: Date | null;
+  effectiveNow: Date;
+  setDemoNow: (next: Date | null) => Promise<void>;
 }
 
 const AttendanceContext = createContext<AttendanceContextValue | null>(null);
@@ -211,6 +214,16 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [selectedStudentId, setSelectedStudentIdState] = useState<string | null>(null);
   const [selectedStudentTab, setSelectedStudentTab] = useState<'overview' | 'account'>('overview');
   const [unreadAlertsCount, setUnreadAlertsCount] = useState(0);
+  const [demoNow, setDemoNowState] = useState<Date | null>(() => {
+    try {
+      const saved = localStorage.getItem('hellosense_demo_now');
+      if (!saved) return null;
+      const parsed = new Date(saved);
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    } catch {
+      return null;
+    }
+  });
 
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -309,6 +322,25 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       .on('postgres_changes', { event: '*', schema: 'public', table: 'scans' }, (payload) => {
         if (payload.eventType === 'INSERT') {
           setUnreadAlertsCount((c) => c + 1);
+          const row = (payload.new ?? {}) as {
+            student_name?: string | null;
+            scanned_student_code?: string | null;
+            result?: string | null;
+            station_name?: string | null;
+            scan_method?: string | null;
+          };
+          const who = row.student_name || row.scanned_student_code || 'Student';
+          const where = row.station_name || 'Main Gate QR A1';
+          const via = row.scan_method || 'Mobile App';
+          if (row.result === 'Granted') {
+            toast.success(`${who} checked in`, {
+              description: `${where} · ${via}`,
+            });
+          } else if (row.result) {
+            toast.error(`${who} — ${row.result}`, {
+              description: `${where} · ${via}`,
+            });
+          }
         }
         scheduleRefresh();
       })
@@ -326,6 +358,48 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       supabase?.removeChannel(channel);
     };
   }, [activeStaff, refreshAll]);
+
+  const setDemoNow = useCallback(
+    async (next: Date | null) => {
+      setDemoNowState(next);
+      try {
+        if (next) {
+          localStorage.setItem('hellosense_demo_now', next.toISOString());
+        } else {
+          localStorage.removeItem('hellosense_demo_now');
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (supabase) {
+        try {
+          await supabase.rpc('set_demo_clock', {
+            p_demo_now_iso: next ? next.toISOString() : null,
+          });
+        } catch {
+          // 006_demo_clock.sql not yet applied on remote DB; local demo clock still works
+        }
+      }
+      if (next) {
+        toast.success(
+          `Demo Clock set to ${next.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+          })} ${next.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })}`
+        );
+      } else {
+        toast.success('Demo Clock reset to Live time');
+      }
+      if (activeStaff) {
+        await refreshAll();
+      }
+    },
+    [activeStaff, refreshAll]
+  );
 
   const loginStaff = async (
     email: string,
@@ -913,6 +987,9 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       approveAllVerifiedRecaps,
       unreadAlertsCount,
       clearUnreadAlerts: () => setUnreadAlertsCount(0),
+      demoNow,
+      effectiveNow: demoNow ?? new Date(),
+      setDemoNow,
     }),
     [
       activeStaff,
@@ -938,6 +1015,8 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       selectedStudentId,
       selectedStudentTab,
       unreadAlertsCount,
+      demoNow,
+      setDemoNow,
     ]
   );
 

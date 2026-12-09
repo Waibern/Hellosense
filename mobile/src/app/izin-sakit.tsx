@@ -3,12 +3,17 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   FileText,
+  Image as ImageIcon,
   Paperclip,
+  X,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -17,22 +22,49 @@ import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
 import { useAttendance } from '@/context/AttendanceContext';
-import { formatDateKey } from '@/lib/attendance-engine';
+import { formatDateKey, formatIndonesianDate, formatMonthYear } from '@/lib/attendance-engine';
 import type { LeaveType } from '@/types/attendance';
+
+const WEEKDAYS = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
+
+interface CalendarCell {
+  dateKey: string;
+  dayNumber: number;
+  inCurrentMonth: boolean;
+}
+
+function parseDateKeyLocal(dateKey: string): Date {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return new Date(y || 2026, (m || 1) - 1, d || 1);
+}
+
+function countRangeDays(startKey: string, endKey: string): number {
+  const start = parseDateKeyLocal(startKey).getTime();
+  const end = parseDateKeyLocal(endKey).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return 1;
+  return Math.round((end - start) / 86_400_000) + 1;
+}
 
 export default function IzinSakitScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ date?: string }>();
-  const { leaves, submitLeaveRequest } = useAttendance();
+  const { leaves, submitLeaveRequest, effectiveNow } = useAttendance();
 
-  const todayKey = formatDateKey(new Date());
-  const tomorrow = new Date();
+  const todayKey = formatDateKey(effectiveNow);
+  const tomorrow = new Date(effectiveNow);
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowKey = formatDateKey(tomorrow);
 
   const [type, setType] = useState<LeaveType>('izin');
-  const [startDate, setStartDate] = useState(params.date || todayKey);
-  const [endDate, setEndDate] = useState(params.date || todayKey);
+  const initialDateKey = params.date || todayKey;
+  const [startDate, setStartDate] = useState(initialDateKey);
+  const [endDate, setEndDate] = useState(initialDateKey);
+  const [selectingEnd, setSelectingEnd] = useState(false);
+
+  const initialCalDate = parseDateKeyLocal(initialDateKey);
+  const [viewYear, setViewYear] = useState(initialCalDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState(initialCalDate.getMonth());
+
   const [reason, setReason] = useState('');
   const [attachmentName, setAttachmentName] = useState<string | undefined>();
   const [attachmentUri, setAttachmentUri] = useState<string | undefined>();
@@ -40,19 +72,122 @@ export default function IzinSakitScreen() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const pickAttachment = async () => {
+  const calendarCells = useMemo<CalendarCell[]>(() => {
+    const firstDay = new Date(viewYear, viewMonth, 1);
+    const startOffset = firstDay.getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+    const list: CalendarCell[] = [];
+    for (let i = startOffset - 1; i >= 0; i--) {
+      const dayNum = prevMonthDays - i;
+      const d = new Date(viewYear, viewMonth - 1, dayNum);
+      list.push({ dateKey: formatDateKey(d), dayNumber: dayNum, inCurrentMonth: false });
+    }
+    for (let dNum = 1; dNum <= daysInMonth; dNum++) {
+      const d = new Date(viewYear, viewMonth, dNum);
+      list.push({ dateKey: formatDateKey(d), dayNumber: dNum, inCurrentMonth: true });
+    }
+    const trailing = (7 - (list.length % 7)) % 7;
+    for (let t = 1; t <= trailing; t++) {
+      const d = new Date(viewYear, viewMonth + 1, t);
+      list.push({ dateKey: formatDateKey(d), dayNumber: t, inCurrentMonth: false });
+    }
+    return list;
+  }, [viewYear, viewMonth]);
+
+  const goPrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const goNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const handleSelectDateCell = (dateKey: string) => {
+    if (!selectingEnd) {
+      setStartDate(dateKey);
+      setEndDate(dateKey);
+      setSelectingEnd(true);
+    } else {
+      if (dateKey < startDate) {
+        setEndDate(startDate);
+        setStartDate(dateKey);
+      } else {
+        setEndDate(dateKey);
+      }
+      setSelectingEnd(false);
+    }
+  };
+
+  const selectSingleDay = (dateKey: string) => {
+    const parsed = parseDateKeyLocal(dateKey);
+    setViewYear(parsed.getFullYear());
+    setViewMonth(parsed.getMonth());
+    setStartDate(dateKey);
+    setEndDate(dateKey);
+    setSelectingEnd(false);
+  };
+
+  const totalDays = countRangeDays(startDate, endDate);
+
+  const pickFromGallery = async () => {
+    setError('');
     try {
+      if (Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          setError('Izin galeri ditolak. Aktifkan akses foto di Settings iPhone.');
+          return;
+        }
+      }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.7,
+        quality: 0.75,
       });
       if (!res.canceled && res.assets[0]) {
         const asset = res.assets[0];
         setAttachmentUri(asset.uri);
-        setAttachmentName(asset.fileName || 'lampiran-bukti.jpg');
+        setAttachmentName(asset.fileName || 'lampiran-galeri.jpg');
       }
     } catch {
       setError('Gagal membuka galeri lampiran. Periksa izin penyimpanan.');
+    }
+  };
+
+  const takePhoto = async () => {
+    setError('');
+    try {
+      if (Platform.OS === 'web') {
+        await pickFromGallery();
+        return;
+      }
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        setError('Izin kamera ditolak. Aktifkan akses kamera di Settings iPhone.');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.75,
+      });
+      if (!res.canceled && res.assets[0]) {
+        const asset = res.assets[0];
+        setAttachmentUri(asset.uri);
+        setAttachmentName(asset.fileName || `foto-bukti-${Date.now()}.jpg`);
+      }
+    } catch {
+      setError('Gagal membuka kamera. Pastikan izin kamera aktif.');
     }
   };
 
@@ -126,12 +261,20 @@ export default function IzinSakitScreen() {
           />
 
           {/* Quick date helpers */}
+          <View className="flex-row items-center justify-between mb-2.5">
+            <Text className="text-[13px] font-semibold text-slate-700">
+              Rentang Tanggal
+            </Text>
+            <View className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE]">
+              <Text className="text-[11.5px] font-bold text-[#1D4ED8]">
+                {totalDays} hari
+              </Text>
+            </View>
+          </View>
+
           <View className="flex-row gap-2 mb-3">
             <Pressable
-              onPress={() => {
-                setStartDate(todayKey);
-                setEndDate(todayKey);
-              }}
+              onPress={() => selectSingleDay(todayKey)}
               className={`px-3 py-1.5 rounded-full border ${
                 startDate === todayKey && endDate === todayKey
                   ? 'bg-[#EFF6FF] border-[#2563EB]'
@@ -145,14 +288,11 @@ export default function IzinSakitScreen() {
                     : 'text-slate-700'
                 }`}
               >
-                Hari Ini ({todayKey})
+                Hari Ini
               </Text>
             </Pressable>
             <Pressable
-              onPress={() => {
-                setStartDate(tomorrowKey);
-                setEndDate(tomorrowKey);
-              }}
+              onPress={() => selectSingleDay(tomorrowKey)}
               className={`px-3 py-1.5 rounded-full border ${
                 startDate === tomorrowKey && endDate === tomorrowKey
                   ? 'bg-[#EFF6FF] border-[#2563EB]'
@@ -166,28 +306,126 @@ export default function IzinSakitScreen() {
                     : 'text-slate-700'
                 }`}
               >
-                Besok ({tomorrowKey})
+                Besok
               </Text>
             </Pressable>
           </View>
 
-          <View className="flex-row gap-3 mb-3.5">
-            <Input
-              label="Tanggal Mulai"
-              value={startDate}
-              onChangeText={setStartDate}
-              placeholder="YYYY-MM-DD"
-              containerClassName="flex-1"
-              leftIcon={<Calendar size={16} color="#64748B" />}
-            />
-            <Input
-              label="Tanggal Selesai"
-              value={endDate}
-              onChangeText={setEndDate}
-              placeholder="YYYY-MM-DD"
-              containerClassName="flex-1"
-              leftIcon={<Calendar size={16} color="#64748B" />}
-            />
+          {/* Selected Range Summary */}
+          <View className="flex-row gap-2.5 mb-3">
+            <View className="flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+              <Text className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                Mulai
+              </Text>
+              <View className="flex-row items-center gap-1.5 mt-0.5">
+                <Calendar size={13} color="#2563EB" />
+                <Text className="text-[12.5px] font-bold text-slate-800" numberOfLines={1}>
+                  {formatIndonesianDate(startDate)}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-1 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+              <Text className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                Selesai
+              </Text>
+              <View className="flex-row items-center gap-1.5 mt-0.5">
+                <Calendar size={13} color="#2563EB" />
+                <Text className="text-[12.5px] font-bold text-slate-800" numberOfLines={1}>
+                  {formatIndonesianDate(endDate)}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Interactive Range Calendar */}
+          <View className="rounded-2xl border border-slate-200 bg-white p-3 mb-4">
+            <View className="flex-row items-center justify-between mb-2">
+              <Pressable
+                onPress={goPrevMonth}
+                className="w-8 h-8 rounded-full bg-slate-50 border border-slate-200 items-center justify-center"
+              >
+                <ChevronLeft size={16} color="#334155" />
+              </Pressable>
+              <Text className="text-[14px] font-bold text-slate-900">
+                {formatMonthYear(viewYear, viewMonth)}
+              </Text>
+              <Pressable
+                onPress={goNextMonth}
+                className="w-8 h-8 rounded-full bg-slate-50 border border-slate-200 items-center justify-center"
+              >
+                <ChevronRight size={16} color="#334155" />
+              </Pressable>
+            </View>
+
+            <View className="flex-row mb-1">
+              {WEEKDAYS.map((day, idx) => (
+                <View key={`${day}-${idx}`} className="w-[14.28%] items-center py-1">
+                  <Text className="text-[11px] font-semibold text-slate-400">
+                    {day}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <View className="flex-row flex-wrap">
+              {calendarCells.map((cell) => {
+                const isStart = cell.dateKey === startDate;
+                const isEnd = cell.dateKey === endDate;
+                const isEndpoint = isStart || isEnd;
+                const isInBetween =
+                  cell.dateKey > startDate && cell.dateKey < endDate;
+                const hasRange = startDate !== endDate;
+                const isToday = cell.dateKey === todayKey;
+
+                return (
+                  <Pressable
+                    key={cell.dateKey}
+                    onPress={() => handleSelectDateCell(cell.dateKey)}
+                    className="w-[14.28%] h-10 items-center justify-center relative"
+                  >
+                    {hasRange && (isInBetween || isStart || isEnd) ? (
+                      <View
+                        className="absolute inset-y-1 bg-[#EFF6FF]"
+                        style={{
+                          left: isStart ? '50%' : 0,
+                          right: isEnd ? '50%' : 0,
+                        }}
+                      />
+                    ) : null}
+
+                    <View
+                      className={`w-8 h-8 rounded-full items-center justify-center ${
+                        isEndpoint
+                          ? 'bg-[#2563EB]'
+                          : isToday
+                          ? 'border border-[#93C5FD]'
+                          : ''
+                      }`}
+                    >
+                      <Text
+                        className={`text-[13px] ${
+                          isEndpoint
+                            ? 'font-bold text-white'
+                            : isInBetween
+                            ? 'font-semibold text-[#1D4ED8]'
+                            : cell.inCurrentMonth
+                            ? 'font-medium text-slate-800'
+                            : 'font-normal text-slate-300'
+                        }`}
+                      >
+                        {cell.dayNumber}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text className="text-[11px] text-slate-400 text-center mt-2">
+              {selectingEnd
+                ? 'Ketuk tanggal selesai untuk melengkapi rentang'
+                : 'Ketuk tanggal mulai lalu ketuk tanggal selesai'}
+            </Text>
           </View>
 
           <Input
@@ -209,23 +447,63 @@ export default function IzinSakitScreen() {
             containerClassName="mb-4"
           />
 
-          <Pressable
-            onPress={pickAttachment}
-            className="flex-row items-center justify-between p-3.5 rounded-2xl border border-dashed border-blue-300 bg-[#EFF6FF]/60 mb-4"
-          >
-            <View className="flex-row items-center gap-2.5 flex-1">
-              <Paperclip size={18} color="#2563EB" />
-              <Text
-                className="text-[13px] font-medium text-[#1D4ED8] flex-1"
-                numberOfLines={1}
-              >
-                {attachmentName
-                  ? `Terlampir: ${attachmentName}`
-                  : 'Lampirkan Surat Dokter / Bukti (Opsional)'}
-              </Text>
+          <View className="p-3.5 rounded-2xl border border-dashed border-blue-300 bg-[#EFF6FF]/60 mb-4">
+            <View className="flex-row items-center justify-between gap-2 mb-2.5">
+              <View className="flex-row items-center gap-2 flex-1">
+                <Paperclip size={17} color="#2563EB" />
+                <Text
+                  className="text-[13px] font-medium text-[#1D4ED8] flex-1"
+                  numberOfLines={1}
+                >
+                  {attachmentName
+                    ? `Terlampir: ${attachmentName}`
+                    : 'Lampirkan Surat Dokter / Bukti (Opsional)'}
+                </Text>
+              </View>
+              {attachmentUri ? (
+                <Pressable
+                  onPress={() => {
+                    setAttachmentUri(undefined);
+                    setAttachmentName(undefined);
+                  }}
+                  className="w-7 h-7 rounded-full bg-white border border-slate-200 items-center justify-center"
+                >
+                  <X size={14} color="#64748B" />
+                </Pressable>
+              ) : null}
             </View>
-            <Text className="text-[12px] font-bold text-[#2563EB]">Pilih</Text>
-          </Pressable>
+
+            {attachmentUri ? (
+              <Image
+                source={{ uri: attachmentUri }}
+                className="w-full h-36 rounded-xl mb-2.5 bg-slate-100"
+                resizeMode="cover"
+              />
+            ) : null}
+
+            <View className="flex-row gap-2">
+              {Platform.OS !== 'web' ? (
+                <Pressable
+                  onPress={takePhoto}
+                  className="flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#2563EB] active:opacity-85"
+                >
+                  <Camera size={15} color="#FFFFFF" />
+                  <Text className="text-[12.5px] font-semibold text-white">
+                    Ambil Foto
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={pickFromGallery}
+                className="flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white border border-blue-200 active:bg-blue-50"
+              >
+                <ImageIcon size={15} color="#2563EB" />
+                <Text className="text-[12.5px] font-semibold text-[#1D4ED8]">
+                  Pilih dari Galeri
+                </Text>
+              </Pressable>
+            </View>
+          </View>
 
           {error ? (
             <Text className="text-[12.5px] text-red-600 font-medium mb-3">

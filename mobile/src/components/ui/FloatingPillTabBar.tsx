@@ -1,9 +1,11 @@
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import {
   BottomTabBarHeightCallbackContext,
   useBottomTabBarHeight,
   type BottomTabBarProps,
 } from 'expo-router/js-tabs';
+import { QrCode } from 'lucide-react-native';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   type LayoutChangeEvent,
@@ -70,12 +72,14 @@ export function FloatingPillTabBar({
   navigateToTab,
   insets,
 }: BottomTabBarProps) {
+  const router = useRouter();
   const onHeightChange = useContext(BottomTabBarHeightCallbackContext);
   const reducedMotion = useReducedMotion();
 
   const visibleRoutes = state.routes.filter(
     (route) => !descriptors[route.key]?.options?.hidden
   );
+  const midIndex = Math.floor(visibleRoutes.length / 2);
   const activeRouteKey = state.routes[state.index]?.key;
 
   const [tabLayouts, setTabLayouts] = useState<TabLayoutMap>({});
@@ -200,7 +204,7 @@ export function FloatingPillTabBar({
             ]}
           />
 
-          {visibleRoutes.map((route) => {
+          {visibleRoutes.map((route, idx) => {
             const descriptor = descriptors[route.key];
             const options = descriptor.options;
             const focused = route.key === activeRouteKey;
@@ -233,47 +237,75 @@ export function FloatingPillTabBar({
             };
 
             return (
-              <Pressable
-                key={route.key}
-                onLayout={(e) => handleTabLayout(route.key, e.nativeEvent.layout)}
-                onPress={onPress}
-                onLongPress={onLongPress}
-                pressRetentionOffset={12}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: focused }}
-                accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-                testID={options.tabBarButtonTestID}
-                style={styles.tabButton}
-              >
-                {({ pressed }) => (
-                  <Animated.View
-                    style={[
-                      styles.tabInner,
-                      TAB_INNER_TRANSITION,
-                      pressed && !reducedMotion && styles.tabInnerPressed,
-                    ]}
+              <React.Fragment key={route.key}>
+                {idx === midIndex ? (
+                  <Pressable
+                    onPress={() => {
+                      if (Platform.OS !== 'web') {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                      }
+                      router.push('/scanner');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Scan QR Masuk"
+                    style={styles.centerQrSlot}
                   >
-                    {options.tabBarIcon
-                      ? options.tabBarIcon({
-                          focused,
-                          color: tintColor,
-                          size: 17,
-                        })
-                      : null}
-                    <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.85}
+                    {({ pressed }) => (
+                      <Animated.View
+                        style={[
+                          styles.centerQrButton,
+                          ACTIVE_PILL_WEB_STYLE,
+                          TAB_INNER_TRANSITION,
+                          pressed && !reducedMotion && styles.centerQrPressed,
+                        ]}
+                      >
+                        <QrCode size={22} color="#FFFFFF" strokeWidth={2.2} />
+                      </Animated.View>
+                    )}
+                  </Pressable>
+                ) : null}
+
+                <Pressable
+                  onLayout={(e) => handleTabLayout(route.key, e.nativeEvent.layout)}
+                  onPress={onPress}
+                  onLongPress={onLongPress}
+                  pressRetentionOffset={12}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: focused }}
+                  accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+                  testID={options.tabBarButtonTestID}
+                  style={styles.tabButton}
+                >
+                  {({ pressed }) => (
+                    <Animated.View
                       style={[
-                        styles.tabLabel,
-                        { color: tintColor },
+                        styles.tabInner,
+                        TAB_INNER_TRANSITION,
+                        pressed && !reducedMotion && styles.tabInnerPressed,
                       ]}
                     >
-                      {label}
-                    </Text>
-                  </Animated.View>
-                )}
-              </Pressable>
+                      {options.tabBarIcon
+                        ? options.tabBarIcon({
+                            focused,
+                            color: tintColor,
+                            size: 17,
+                          })
+                        : null}
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.85}
+                        style={[
+                          styles.tabLabel,
+                          { color: tintColor },
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                    </Animated.View>
+                  )}
+                </Pressable>
+              </React.Fragment>
             );
           })}
         </View>
@@ -305,17 +337,19 @@ const styles = StyleSheet.create({
     backgroundColor:
       Platform.OS === 'web'
         ? 'rgba(255, 255, 255, 0.78)'
+        : Platform.OS === 'android'
+        ? '#FFFFFF'
         : 'rgba(255, 255, 255, 0.94)',
     borderWidth: 1,
     borderColor:
       Platform.OS === 'web'
         ? 'rgba(255, 255, 255, 0.88)'
-        : 'rgba(226, 232, 240, 0.95)',
+        : '#E2E8F0',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.09,
     shadowRadius: 24,
-    elevation: 10,
+    elevation: Platform.OS === 'android' ? 5 : 10,
   },
   track: {
     position: 'relative',
@@ -356,5 +390,28 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     letterSpacing: -0.1,
+  },
+  centerQrSlot: {
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centerQrButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    shadowColor: '#1D4ED8',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.34,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  centerQrPressed: {
+    transform: [{ scale: 0.93 }],
   },
 });

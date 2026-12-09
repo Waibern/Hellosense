@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Clock3 } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
 import { RollingNumber } from '@/components/ui/RollingNumber';
 import { resolveStudentAttendanceStatus } from '@/lib/attendanceMetrics';
@@ -16,6 +17,7 @@ export const RosterStatusCard: React.FC<RosterStatusCardProps> = ({
   students,
   leaveRequests,
 }) => {
+  const { tr } = useLanguage();
   const reducedMotion = Boolean(useReducedMotion());
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
@@ -47,21 +49,21 @@ export const RosterStatusCard: React.FC<RosterStatusCardProps> = ({
   const segments = [
     {
       key: 'punctual',
-      label: 'Punctual',
+      label: tr('Punctual', 'Tepat Waktu'),
       count: breakdown.punctual,
       pct: breakdown.punctualPct,
       color: '#0D8A5A',
     },
     {
       key: 'late',
-      label: 'Late',
+      label: tr('Late', 'Terlambat'),
       count: breakdown.late,
       pct: breakdown.latePct,
       color: '#F59E0B',
     },
     {
       key: 'away',
-      label: 'Leave / Alpha',
+      label: tr('Leave / Alpha', 'Izin / Alpha'),
       count: breakdown.away,
       pct: breakdown.awayPct,
       color: '#63A3F2',
@@ -88,8 +90,8 @@ export const RosterStatusCard: React.FC<RosterStatusCardProps> = ({
     <section className="hs-card flex h-full flex-col justify-between p-5 sm:p-6">
       <CardIconHeader
         icon={<Clock3 className="h-4 w-4" />}
-        title="Today's Punctuality"
-        subtitle="Live arrival and leave split across roster"
+        title={tr("Today's Punctuality", 'Ketepatan Waktu Hari Ini')}
+        subtitle={tr('Live arrival and leave split across roster', 'Pembagian kehadiran dan izin hari ini')}
       />
 
       <div className="mt-4 flex flex-col gap-4">
@@ -104,7 +106,7 @@ export const RosterStatusCard: React.FC<RosterStatusCardProps> = ({
             </span>
           </div>
           <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
-            {activeSeg ? activeSeg.label : 'Punctual arrivals today'}
+            {activeSeg ? activeSeg.label : tr('Punctual arrivals today', 'Siswa tepat waktu hari ini')}
           </p>
         </div>
 
@@ -164,7 +166,7 @@ export const RosterStatusCard: React.FC<RosterStatusCardProps> = ({
                 {breakdown.presentCount}/{breakdown.total}
               </span>
               <span className="mt-0.5 text-[9.5px] font-medium tracking-[0.02em] text-[#64748B] uppercase">
-                In
+                {tr('In', 'Hadir')}
               </span>
             </div>
           </div>

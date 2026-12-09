@@ -7,7 +7,7 @@ import {
   ShieldCheck,
 } from 'lucide-react-native';
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -24,6 +24,9 @@ export default function ProfilScreen() {
     policy,
     summaryThisMonth,
     logout,
+    demoNow,
+    effectiveNow,
+    setDemoNow,
   } = useAttendance();
 
   return (
@@ -129,6 +132,82 @@ export default function ProfilScreen() {
             Hadir, {summaryThisMonth.izin} Izin, {summaryThisMonth.sakit} Sakit,{' '}
             {summaryThisMonth.alpha} Alpha.
           </Text>
+        </Card>
+
+        <Card className="p-4 mb-4">
+          <View className="flex-row items-center justify-between mb-2">
+            <Text className="text-[12px] font-bold uppercase tracking-wider text-slate-400">
+              Mode Presentasi (Demo Clock)
+            </Text>
+            <Text className="text-[11.5px] font-semibold text-[#2563EB]">
+              {demoNow
+                ? `${String(demoNow.getHours()).padStart(2, '0')}:${String(
+                    demoNow.getMinutes()
+                  ).padStart(2, '0')} • ${demoNow.toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'short',
+                  })}`
+                : 'Waktu Asli (Live)'}
+            </Text>
+          </View>
+          <View className="flex-row flex-wrap gap-2 mt-1">
+            {[
+              {
+                label: '06:50 Tepat',
+                onPress: () => {
+                  const next = new Date(effectiveNow);
+                  next.setHours(6, 50, 0, 0);
+                  setDemoNow(next);
+                },
+              },
+              {
+                label: '07:20 Terlambat',
+                onPress: () => {
+                  const next = new Date(effectiveNow);
+                  next.setHours(7, 20, 0, 0);
+                  setDemoNow(next);
+                },
+              },
+              {
+                label: '12:05 Alpha',
+                onPress: () => {
+                  const next = new Date(effectiveNow);
+                  next.setHours(12, 5, 0, 0);
+                  setDemoNow(next);
+                },
+              },
+              {
+                label: '-1 Hari',
+                onPress: () => {
+                  const next = new Date(effectiveNow);
+                  next.setDate(next.getDate() - 1);
+                  setDemoNow(next);
+                },
+              },
+              {
+                label: '+1 Hari',
+                onPress: () => {
+                  const next = new Date(effectiveNow);
+                  next.setDate(next.getDate() + 1);
+                  setDemoNow(next);
+                },
+              },
+              {
+                label: 'Reset Live',
+                onPress: () => setDemoNow(null),
+              },
+            ].map((item) => (
+              <Pressable
+                key={item.label}
+                onPress={item.onPress}
+                className="px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 active:bg-blue-50"
+              >
+                <Text className="text-[12px] font-semibold text-slate-700">
+                  {item.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </Card>
 
         <Button

@@ -87,7 +87,7 @@ export default function PemberitahuanScreen() {
             >
               <Card
                 className={`p-4 flex-row items-start gap-3 ${
-                  !notif.read ? 'border-[#BFDBFE] bg-[#EFF6FF]/35' : ''
+                  !notif.read ? 'border-[#BFDBFE] bg-[#F5F9FF]' : ''
                 }`}
               >
                 <View

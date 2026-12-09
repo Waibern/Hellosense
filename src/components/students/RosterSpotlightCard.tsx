@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CheckCircle2, Plus, ShieldCheck, Sparkles } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
+import { formatAttendanceStatusLabel } from '@/lib/i18n';
 import { PortraitAvatar } from '@/components/ui/PortraitAvatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +22,7 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
   onInspectStudent,
   onAddStudent,
 }) => {
+  const { language, tr } = useLanguage();
   const reducedMotion = Boolean(useReducedMotion());
 
   const spotlightList = useMemo(() => {
@@ -46,21 +49,23 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 shrink-0 text-white/95" aria-hidden="true" />
           <h2 className="text-[14.5px] font-medium tracking-[-0.015em] whitespace-nowrap text-white">
-            Roster Attention
+            {tr('Roster Attention', 'Perlu Perhatian')}
           </h2>
         </div>
 
         <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
-          {spotlightList.length} Flagged
+          {spotlightList.length} {tr('Flagged', 'Ditandai')}
         </span>
       </div>
 
       {spotlightList.length === 0 ? (
         <div className="relative z-10 my-auto flex flex-col items-center justify-center rounded-[16px] bg-white/15 px-4 py-6 text-center backdrop-blur-xs">
           <CheckCircle2 className="mb-2 h-7 w-7 text-white" />
-          <p className="text-[14px] font-semibold text-white">Roster All Clear</p>
+          <p className="text-[14px] font-semibold text-white">
+            {tr('Roster All Clear', 'Semua Siswa Aman')}
+          </p>
           <p className="mt-1 text-[12px] text-white/85">
-            Every active student pass is verified.
+            {tr('Every active student pass is verified.', 'Semua kartu siswa aktif telah terverifikasi.')}
           </p>
         </div>
       ) : (
@@ -74,7 +79,6 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
                 return (
                   <motion.div
                     key={st.id}
-                    layout={!reducedMotion}
                     initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
@@ -118,12 +122,12 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
                         className="shrink-0"
                       >
                         {isSuspended
-                          ? 'Suspended'
+                          ? tr('Suspended', 'Ditangguhkan')
                           : isAbsent
-                            ? st.status
+                            ? formatAttendanceStatusLabel(language, st.status)
                             : st.status === 'Late Check-in'
-                              ? 'Late'
-                              : 'Review'}
+                              ? tr('Late', 'Terlambat')
+                              : tr('Review', 'Tinjau')}
                       </Badge>
                     </div>
 
@@ -137,7 +141,7 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
                           className="h-7 flex-1 gap-1 bg-[#0D8A5A] px-2 text-[11px] font-semibold text-white hover:bg-[#0B734B] hover:text-white active:scale-[0.97]"
                         >
                           <ShieldCheck className="h-3 w-3" />
-                          Restore Pass
+                          {tr('Restore Pass', 'Aktifkan Kartu')}
                         </Button>
                       ) : (
                         <Button
@@ -147,7 +151,7 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
                           onClick={() => onInspectStudent(st.id)}
                           className="h-7 flex-1 border-[#E6EAF0] bg-[#F8FAFC] px-2 text-[11px] font-semibold text-[#0F172A] hover:bg-[#EFF6FF] hover:text-[#2D73DB] active:scale-[0.97]"
                         >
-                          Inspect Profile
+                          {tr('Inspect Profile', 'Lihat Profil')}
                         </Button>
                       )}
                     </div>
@@ -168,7 +172,7 @@ export const RosterSpotlightCard: React.FC<RosterSpotlightCardProps> = ({
           className="h-auto p-0 text-[11px] font-medium text-white/90 hover:bg-transparent hover:text-white hover:underline"
         >
           <Plus className="h-3 w-3" />
-          Enroll new student
+          {tr('Enroll new student', 'Daftarkan siswa baru')}
         </Button>
       </div>
     </section>

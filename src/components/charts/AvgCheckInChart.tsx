@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDownToLine, BellRing, ChevronDown } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { computeMonthlyCheckInTrends } from '@/lib/supabaseMappers';
 import { formatAlphaCutoffLabel, formatBellCutoffLabel } from '@/lib/attendanceMetrics';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -40,6 +41,10 @@ const START_TIME_OPTIONS = [
   { label: '07:15 AM', min: 435 },
   { label: '07:30 AM', min: 450 },
   { label: '08:00 AM', min: 480 },
+  { label: '02:00 PM', min: 14 * 60 },
+  { label: '03:00 PM', min: 15 * 60 },
+  { label: '04:00 PM', min: 16 * 60 },
+  { label: '05:00 PM', min: 17 * 60 },
 ];
 
 const GRACE_OPTIONS = [0, 5, 10, 15];
@@ -50,6 +55,11 @@ const ALPHA_CUTOFF_OPTIONS = [
   { label: '12:00 PM', min: 12 * 60 },
   { label: '01:00 PM', min: 13 * 60 },
   { label: '02:00 PM', min: 14 * 60 },
+  { label: '03:00 PM', min: 15 * 60 },
+  { label: '04:00 PM', min: 16 * 60 },
+  { label: '05:00 PM', min: 17 * 60 },
+  { label: '06:00 PM', min: 18 * 60 },
+  { label: '11:59 PM', min: 23 * 60 + 59 },
 ];
 
 export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
@@ -58,7 +68,8 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
   className,
 }) => {
   const { bellSchedule, updateBellSchedule, historyRows } = useAttendance();
-  const [range, setRange] = useState<'6m' | '30d'>('6m');
+  const { tr } = useLanguage();
+  const [range, setRange] = useState<'6m' | '30d' | '7d'>('7d');
   const [policyOpen, setPolicyOpen] = useState(false);
   const [draftStartMin, setDraftStartMin] = useState<number>(bellSchedule.startTimeMin);
   const [draftGrace, setDraftGrace] = useState<number>(bellSchedule.graceMinutes);
@@ -72,9 +83,9 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
     [historyRows, range]
   );
   const defaultIdx = Math.max(0, data.length - 1);
-  const [activeIndex, setActiveIndex] = useState<number>(defaultIdx);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  const safeIdx = data.length > 0 ? Math.min(activeIndex, data.length - 1) : 0;
+  const safeIdx = data.length > 0 ? Math.min(activeIndex ?? defaultIdx, data.length - 1) : 0;
   const [inTime, inPeriod] = avgCheckInLabel.split(' ');
   const cutoffLabel = formatBellCutoffLabel(bellSchedule);
   const alphaCutoffLabel = formatAlphaCutoffLabel(bellSchedule);
@@ -124,8 +135,11 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
       <CardHeader>
         <CardIconHeader
           icon={<ArrowDownToLine />}
-          title="Average Check-In Time"
-          subtitle="Monitor daily arrival times and configure late bell cutoff."
+          title={tr('Average Check-In Time', 'Rata-rata Jam Check-In')}
+          subtitle={tr(
+            'Monitor daily arrival times and configure late bell cutoff.',
+            'Pantau waktu kedatangan harian dan atur batas bel terlambat.'
+          )}
           size="lg"
           rightSlot={
             <div className="flex items-center gap-1">
@@ -133,27 +147,30 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    aria-label="Configure bell cutoff and late grace"
+                    aria-label={tr('Configure bell cutoff and late grace', 'Atur batas bel dan toleransi')}
                     className="apple-press inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 px-2.5 py-1 text-[11px] font-medium text-foreground tabular-nums transition-colors hover:border-primary/45 hover:text-primary"
                   >
                     <BellRing className="size-3 text-primary" />
-                    <span>Cutoff {cutoffLabel}</span>
+                    <span>{tr('Cutoff', 'Batas')} {cutoffLabel}</span>
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-72 rounded-[20px] p-4">
                   <FieldGroup className="gap-3">
                     <div>
                       <p className="text-[13px] font-semibold text-foreground">
-                        Bell Schedule &amp; Grace Policy
+                        {tr('Bell Schedule & Grace Policy', 'Jadwal Bel & Kebijakan Toleransi')}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        Scans after cutoff + grace are flagged as Late Check-in.
+                        {tr(
+                          'Scans after cutoff + grace are flagged as Late Check-in.',
+                          'Pemindaian setelah batas + toleransi ditandai Terlambat.'
+                        )}
                       </p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
                       <Field>
-                        <FieldLabel>Bell Start</FieldLabel>
+                        <FieldLabel>{tr('Bell Start', 'Jam Masuk')}</FieldLabel>
                         <Select
                           value={String(draftStartMin)}
                           onValueChange={(v) => setDraftStartMin(Number(v))}
@@ -174,7 +191,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                       </Field>
 
                       <Field>
-                        <FieldLabel>Grace Window</FieldLabel>
+                        <FieldLabel>{tr('Grace Window', 'Toleransi')}</FieldLabel>
                         <Select
                           value={String(draftGrace)}
                           onValueChange={(v) => setDraftGrace(Number(v))}
@@ -186,7 +203,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                             <SelectGroup>
                               {GRACE_OPTIONS.map((g) => (
                                 <SelectItem key={g} value={String(g)}>
-                                  +{g} mins
+                                  +{g} {tr('mins', 'mnt')}
                                 </SelectItem>
                               ))}
                             </SelectGroup>
@@ -196,7 +213,9 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                     </div>
 
                     <Field>
-                      <FieldLabel>Auto-Alpha Cutoff (No QR / Leave)</FieldLabel>
+                      <FieldLabel>
+                        {tr('Auto-Alpha Cutoff (No QR / Leave)', 'Batas Auto-Alpha (Tanpa QR / Izin)')}
+                      </FieldLabel>
                       <Select
                         value={String(draftAlphaMin)}
                         onValueChange={(v) => setDraftAlphaMin(Number(v))}
@@ -218,7 +237,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
 
                     <div className="flex items-center justify-between rounded-[12px] border border-border bg-secondary/60 px-2.5 py-2">
                       <span className="text-[11.5px] font-medium text-foreground">
-                        Re-evaluate today&apos;s logs
+                        {tr("Re-evaluate today's logs", 'Evaluasi ulang log hari ini')}
                       </span>
                       <Switch
                         checked={recalcToday}
@@ -234,7 +253,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                         variant="outline"
                         onClick={() => setPolicyOpen(false)}
                       >
-                        Cancel
+                        {tr('Cancel', 'Batal')}
                       </Button>
                       <Button
                         type="button"
@@ -251,7 +270,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                           setPolicyOpen(false);
                         }}
                       >
-                        Apply Policy
+                        {tr('Apply Policy', 'Terapkan Kebijakan')}
                       </Button>
                     </div>
                   </FieldGroup>
@@ -264,7 +283,11 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                     type="button"
                     className="apple-press inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   >
-                    {range === '6m' ? '6M' : '30D'}
+                    {range === '6m'
+                      ? tr('6M', '6B')
+                      : range === '30d'
+                        ? tr('30D', '30H')
+                        : tr('7D', '7H')}
                     <ChevronDown className="size-3.5" />
                   </button>
                 </DropdownMenuTrigger>
@@ -277,7 +300,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                       }}
                       className={cn(range === '6m' && 'bg-accent text-accent-foreground')}
                     >
-                      Last 6 months
+                      {tr('Last 6 months', '6 bulan terakhir')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
@@ -286,7 +309,16 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                       }}
                       className={cn(range === '30d' && 'bg-accent text-accent-foreground')}
                     >
-                      Last 30 days
+                      {tr('Last 30 days', '30 hari terakhir')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setRange('7d');
+                        setActiveIndex(6);
+                      }}
+                      className={cn(range === '7d' && 'bg-accent text-accent-foreground')}
+                    >
+                      {tr('Last 7 days', '7 hari terakhir')}
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
@@ -310,7 +342,11 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
               </span>
             </div>
             <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
-              Avg. Monthly Check-In Time
+              {range === '7d'
+                ? tr('Avg. 7-Day Check-In Time', 'Rata-rata Check-In 7 Hari')
+                : range === '30d'
+                  ? tr('Avg. 30-Day Check-In Time', 'Rata-rata Check-In 30 Hari')
+                  : tr('Avg. Monthly Check-In Time', 'Rata-rata Jam Check-In Bulanan')}
             </p>
           </div>
 
@@ -323,7 +359,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 />
               </div>
               <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
-                Students Checked In · Cutoff {cutoffLabel} · Alpha {alphaCutoffLabel}
+                {tr('Students Checked In', 'Siswa Hadir')} · {tr('Cutoff', 'Batas')} {cutoffLabel} · Alpha {alphaCutoffLabel}
               </p>
             </div>
           ) : (
@@ -338,7 +374,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
                 </span>
               </div>
               <p className="mt-1.5 text-[11px] font-normal text-[#64748B]">
-                On-Time Check-In Cutoff
+                {tr('On-Time Check-In Cutoff', 'Batas Check-In Tepat Waktu')}
               </p>
             </div>
           )}
@@ -347,7 +383,7 @@ export const AvgCheckInChart: React.FC<AvgCheckInChartProps> = ({
         <div className="sm:col-span-7">
           {coords.length === 0 ? (
             <div className="flex h-[148px] items-center justify-center rounded-[14px] border border-dashed border-border text-[12px] text-muted-foreground">
-              No check-in trend history recorded yet
+              {tr('No check-in trend history recorded yet', 'Belum ada riwayat tren check-in')}
             </div>
           ) : (
           <div className="relative w-full">

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Gauge } from 'lucide-react';
 import { useAttendance } from '@/context/AttendanceContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { computeWeekdayOnTimeRates } from '@/lib/supabaseMappers';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { CardIconHeader } from '@/components/ui/CardIconHeader';
@@ -15,6 +16,7 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
   onTimePercent = 92,
   deltaLabel = '+2.3%',
 }) => {
+  const { tr } = useLanguage();
   const { historyRows } = useAttendance();
   const [hoveredIdx, setHoveredIdx] = useState<number>(4); // Friday default highlight
   const weekdaySeries = useMemo(
@@ -60,8 +62,11 @@ export const OnTimeSparkline: React.FC<OnTimeSparklineProps> = ({
       <CardHeader>
         <CardIconHeader
           icon={<Gauge />}
-          title="On-Time Rate"
-          subtitle="Measures how many check-ins happened on schedule"
+          title={tr('On-Time Rate', 'Tingkat Tepat Waktu')}
+          subtitle={tr(
+            'Measures how many check-ins happened on schedule',
+            'Mengukur seberapa banyak check-in yang sesuai jadwal'
+          )}
         />
       </CardHeader>
 
