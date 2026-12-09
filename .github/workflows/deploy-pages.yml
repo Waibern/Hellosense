@@ -2,7 +2,7 @@ name: Deploy Web Dashboard to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [demo-pages]
   workflow_dispatch:
 
 permissions:
