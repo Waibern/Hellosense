@@ -318,7 +318,7 @@ export const LoginPage: React.FC = () => {
                 className="h-[42px] w-full rounded-[8px] border-[#D1D5DB] bg-white text-[13.5px] font-medium text-[#1F2937] hover:bg-[#F9FAFB]"
               >
                 <Sparkles className="size-4 text-[#166BA8]" aria-hidden="true" />
-                <span>Masuk (Demo)</span>
+                <span>Demo</span>
               </Button>
             </FieldGroup>
           </form>
