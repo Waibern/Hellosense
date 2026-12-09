@@ -31,7 +31,7 @@ HelloSense adalah platform presensi siswa berbasis QR Code dinamis dengan aplika
 - Lihat status presensi hari ini, ringkasan kehadiran bulanan, dan aktivitas terbaru secara real-time.
 - Telusuri kalender presensi bulanan lengkap dengan indikator status (`Hadir`, `Terlambat`, `Izin`, `Sakit`, `Alpha`).
 - Ajukan izin atau sakit dengan pemilihan rentang tanggal kalender serta unggah bukti foto dari kamera maupun galeri.
-- Terima pemberitahuan status persetujuan izin dan catatan presensi, serta kelola profil siswa dan mode simulasi waktu presentasi.
+- Terima pemberitahuan status persetujuan izin dan catatan presensi, serta kelola profil siswa dan informasi kebijakan jam gerbang.
 
 ### Dashboard web
 
@@ -115,7 +115,6 @@ classDiagram
         +scanQrAttendance(rawQr)
         +submitLeaveRequest(input)
         +markNotificationRead(id)
-        +setDemoNow(date)
     }
 
     class StudentService {
@@ -169,7 +168,7 @@ classDiagram
     HomeScreen --> AttendanceContext : status & ringkasan
     CalendarScreen --> AttendanceContext : kalender & detail
     HistoryScreen --> AttendanceContext : daftar riwayat
-    ProfileScreen --> AttendanceContext : profil & demo clock
+    ProfileScreen --> AttendanceContext : profil & sesi
     ScannerScreen --> AttendanceContext : scanQrAttendance
     LeaveRequestScreen --> AttendanceContext : submitLeaveRequest
     NotificationsScreen --> AttendanceContext : notifikasi
@@ -204,7 +203,7 @@ tests/                  Tes unit backend, mapper, i18n, dan layanan web
 
 ### 1. Siapkan database dan Edge Functions Supabase
 
-Buat proyek Supabase baru, lalu jalankan berkas migrasi di [`supabase/migrations/`](supabase/migrations/) secara berurutan (`001_init.sql` sampai `005_gender_avatars.sql`; `006_demo_clock.sql` bersifat opsional untuk demo). Untuk lingkungan pengembangan baru, isi data awal kelas dan siswa menggunakan [`supabase/seed.sql`](supabase/seed.sql), lalu siapkan akun Auth siswa & staf dengan [`scripts/provision-auth-users.mjs`](scripts/provision-auth-users.mjs):
+Buat proyek Supabase baru, lalu jalankan berkas migrasi di [`supabase/migrations/`](supabase/migrations/) secara berurutan (`001_init.sql` sampai `005_gender_avatars.sql`). Untuk lingkungan pengembangan baru, isi data awal kelas dan siswa menggunakan [`supabase/seed.sql`](supabase/seed.sql), lalu siapkan akun Auth siswa & staf dengan [`scripts/provision-auth-users.mjs`](scripts/provision-auth-users.mjs):
 
 ```bash
 SUPABASE_URL=https://<project-ref>.supabase.co \

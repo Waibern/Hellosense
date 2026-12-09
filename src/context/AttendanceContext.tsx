@@ -34,7 +34,6 @@ import {
   signInStaff,
   signOutStaff,
 } from '@/services/authService';
-import { createDemoDashboardSnapshot } from '@/data/demoDataset';
 import { deriveClassShortLabel, formatAlphaCutoffLabel, formatBellCutoffLabel } from '@/lib/attendanceMetrics';
 import type {
   AttendanceStatus,
@@ -107,11 +106,9 @@ const EMPTY_STAFF: StaffMember = {
 
 interface AttendanceContextValue {
   isAuthenticated: boolean;
-  isDemoMode: boolean;
   authLoading: boolean;
   dataLoading: boolean;
   loginStaff: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  loginDemo: () => void;
   logoutStaff: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   activePage: NavPage;
@@ -185,9 +182,6 @@ interface AttendanceContextValue {
   approveAllVerifiedRecaps: () => Promise<void>;
   unreadAlertsCount: number;
   clearUnreadAlerts: () => void;
-  demoNow: Date | null;
-  effectiveNow: Date;
-  setDemoNow: (next: Date | null) => Promise<void>;
 }
 
 const AttendanceContext = createContext<AttendanceContextValue | null>(null);
@@ -204,7 +198,6 @@ function getLocalTodayKey(): string {
 export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeStaff, setActiveStaff] = useState<StaffMember | null>(null);
 
   const [activePage, setActivePage] = useState<NavPage>('dashboard');
@@ -218,16 +211,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [selectedStudentId, setSelectedStudentIdState] = useState<string | null>(null);
   const [selectedStudentTab, setSelectedStudentTab] = useState<'overview' | 'account'>('overview');
   const [unreadAlertsCount, setUnreadAlertsCount] = useState(0);
-  const [demoNow, setDemoNowState] = useState<Date | null>(() => {
-    try {
-      const saved = localStorage.getItem('hellosense_demo_now');
-      if (!saved) return null;
-      const parsed = new Date(saved);
-      return Number.isNaN(parsed.getTime()) ? null : parsed;
-    } catch {
-      return null;
-    }
-  });
 
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -251,9 +234,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const refreshAll = useCallback(async () => {
-    if (isDemoMode) {
-      return;
-    }
     setDataLoading(true);
     try {
       const snap = await fetchDashboardBootstrap();
@@ -272,7 +252,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     } finally {
       setDataLoading(false);
     }
-  }, [isDemoMode]);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -308,12 +288,12 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, []);
 
   useEffect(() => {
-    if (!activeStaff || isDemoMode) return;
+    if (!activeStaff) return;
     refreshAll();
-  }, [activeStaff, isDemoMode, refreshAll]);
+  }, [activeStaff, refreshAll]);
 
   useEffect(() => {
-    if (!activeStaff || !supabase || isDemoMode) return;
+    if (!activeStaff || !supabase) return;
 
     const scheduleRefresh = () => {
       if (refreshTimerRef.current) {
@@ -364,49 +344,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
       supabase?.removeChannel(channel);
     };
-  }, [activeStaff, isDemoMode, refreshAll]);
-
-  const setDemoNow = useCallback(
-    async (next: Date | null) => {
-      setDemoNowState(next);
-      try {
-        if (next) {
-          localStorage.setItem('hellosense_demo_now', next.toISOString());
-        } else {
-          localStorage.removeItem('hellosense_demo_now');
-        }
-      } catch {
-        // ignore storage errors
-      }
-      if (supabase) {
-        try {
-          await supabase.rpc('set_demo_clock', {
-            p_demo_now_iso: next ? next.toISOString() : null,
-          });
-        } catch {
-          // 006_demo_clock.sql not yet applied on remote DB; local demo clock still works
-        }
-      }
-      if (next) {
-        toast.success(
-          `Demo Clock set to ${next.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-          })} ${next.toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-          })}`
-        );
-      } else {
-        toast.success('Demo Clock reset to Live time');
-      }
-      if (activeStaff) {
-        await refreshAll();
-      }
-    },
-    [activeStaff, refreshAll]
-  );
+  }, [activeStaff, refreshAll]);
 
   const loginStaff = async (
     email: string,
@@ -414,7 +352,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   ): Promise<{ ok: boolean; error?: string }> => {
     const res = await signInStaff(email, password);
     if (res.ok && res.staff) {
-      setIsDemoMode(false);
       setActiveStaff(res.staff);
       setActivePage('dashboard');
       toast.success(`Signed in as ${res.staff.name}`);
@@ -423,37 +360,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return { ok: false, error: res.error ?? 'Unable to sign in.' };
   };
 
-  const loginDemo = useCallback(() => {
-    const snap = createDemoDashboardSnapshot();
-    setIsDemoMode(true);
-    setActiveStaff(snap.activeStaff);
-    setStudents(snap.students);
-    setClasses(snap.classes);
-    setStations([snap.station]);
-    setEvents(snap.events);
-    setLeaveRequests(snap.leaveRequests);
-    setBellSchedule(snap.bellSchedule);
-    setStaff(snap.staff);
-    setHistoryRows(snap.historyRows);
-    setUnreadAlertsCount(0);
-    setActivePage('dashboard');
-    toast.success('Masuk ke Mode Demo UI', {
-      description: 'Menampilkan data simulasi lokal tanpa mengubah database live.',
-    });
-  }, []);
-
   const logoutStaff = async () => {
-    if (isDemoMode) {
-      setIsDemoMode(false);
-      setActiveStaff(null);
-      setStudents([]);
-      setEvents([]);
-      setLeaveRequests([]);
-      setHistoryRows([]);
-      setActivePage('dashboard');
-      toast.success('Keluar dari Mode Demo');
-      return;
-    }
     await signOutStaff();
     setActiveStaff(null);
     setActivePage('dashboard');
@@ -461,35 +368,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const addStudent = async (input: AddStudentInput) => {
-    if (isDemoMode) {
-      const code = `STD2026${String(125 + students.length).padStart(3, '0')}`;
-      const newStudent: Student = {
-        id: `demo-std-${Date.now()}`,
-        studentCode: code,
-        name: input.name.trim(),
-        homeroom: input.homeroom.trim() || `${input.classGroup} · Homeroom`,
-        classGroup: input.classGroup,
-        email: input.email.trim(),
-        guardianName: input.guardianName,
-        guardianPhone: input.guardianPhone,
-        portraitSeed: (students.length % 12) + 1,
-        gender: input.gender ?? 'Male',
-        accountStatus: 'Active',
-        allowedZones: input.allowedZones.length ? input.allowedZones : ['Main Gate'],
-        presence: 'Absent',
-        checkInTime: '—',
-        status: 'Awaiting QR',
-        notes: 'Demo student added locally',
-        lastStation: 'Main Gate QR A1',
-        lastScanTime: '—',
-        presentDays: 0,
-        lateCountMonth: 0,
-        recapStatus: 'Needs Review',
-      };
-      setStudents((prev) => [newStudent, ...prev]);
-      toast.success(`${newStudent.name} enrolled (${code}) · Demo`);
-      return { studentId: newStudent.id, studentCode: code };
-    }
     try {
       const created = await createStudentAccount(input);
       await refreshAll();
@@ -537,13 +415,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const updateStudent = async (studentId: string, updates: EditableStudentFields) => {
-    if (isDemoMode) {
-      setStudents((prev) =>
-        prev.map((st) => (st.id === studentId ? { ...st, ...updates } : st))
-      );
-      toast.success('Student profile updated (Demo)');
-      return;
-    }
     try {
       await updateStudentRecord(studentId, updates);
       await refreshAll();
@@ -557,12 +428,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const deleteStudent = async (studentId: string) => {
     const target = students.find((s) => s.id === studentId);
-    if (isDemoMode) {
-      setStudents((prev) => prev.filter((s) => s.id !== studentId));
-      if (selectedStudentId === studentId) setSelectedStudentId(null);
-      if (target) toast.success(`Removed ${target.name} (Demo)`);
-      return;
-    }
     try {
       await deleteStudentAccount(studentId);
       if (selectedStudentId === studentId) setSelectedStudentId(null);
@@ -577,13 +442,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const bulkDeleteStudents = async (studentIds: string[]) => {
     if (!studentIds.length) return;
-    if (isDemoMode) {
-      const idSet = new Set(studentIds);
-      setStudents((prev) => prev.filter((s) => !idSet.has(s.id)));
-      if (selectedStudentId && idSet.has(selectedStudentId)) setSelectedStudentId(null);
-      toast.success(`Removed ${studentIds.length} student(s) (Demo)`);
-      return;
-    }
     try {
       await bulkDeleteStudentAccounts(studentIds);
       if (selectedStudentId && studentIds.includes(selectedStudentId)) {
@@ -605,14 +463,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     updates: Partial<Pick<Student, 'classGroup' | 'homeroom' | 'accountStatus'>>
   ) => {
     if (!studentIds.length) return;
-    if (isDemoMode) {
-      const idSet = new Set(studentIds);
-      setStudents((prev) =>
-        prev.map((s) => (idSet.has(s.id) ? { ...s, ...updates } : s))
-      );
-      toast.success(`Updated ${studentIds.length} student(s) (Demo)`);
-      return;
-    }
     try {
       await bulkUpdateStudentsRecord(studentIds, updates);
       await refreshAll();
@@ -632,29 +482,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     customNote?: string
   ) => {
     const target = students.find((s) => s.id === studentId);
-    if (isDemoMode) {
-      const isCheckedIn = status === 'Punctual' || status === 'Late Check-in';
-      const nowTime = new Date().toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
-      setStudents((prev) =>
-        prev.map((s) =>
-          s.id === studentId
-            ? {
-                ...s,
-                status,
-                presence: isCheckedIn ? 'Check-In' : 'Absent',
-                checkInTime: isCheckedIn ? (s.checkInTime === '—' ? nowTime : s.checkInTime) : '—',
-                notes: customNote?.trim() || `Marked ${status} (Demo)`,
-              }
-            : s
-        )
-      );
-      if (target) toast.success(`${target.name} marked ${status} (Demo)`);
-      return;
-    }
     try {
       await markStudentAttendanceRpc([studentId], status, customNote);
       await refreshAll();
@@ -668,19 +495,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const bulkMarkAttendance = async (studentIds: string[], status: AttendanceStatus) => {
     if (!studentIds.length) return;
-    if (isDemoMode) {
-      const idSet = new Set(studentIds);
-      const isCheckedIn = status === 'Punctual' || status === 'Late Check-in';
-      setStudents((prev) =>
-        prev.map((s) =>
-          idSet.has(s.id)
-            ? { ...s, status, presence: isCheckedIn ? 'Check-In' : 'Absent' }
-            : s
-        )
-      );
-      toast.success(`Marked ${studentIds.length} student(s) as ${status} (Demo)`);
-      return;
-    }
     try {
       await markStudentAttendanceRpc(studentIds, status);
       await refreshAll();
@@ -697,17 +511,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const notifyGuardian = async (studentId: string, noteOverride?: string) => {
     const target = students.find((s) => s.id === studentId);
     if (!target) return;
-    if (isDemoMode) {
-      setStudents((prev) =>
-        prev.map((s) =>
-          s.id === studentId
-            ? { ...s, parentNotifiedAt: new Date().toISOString(), notes: noteOverride || s.notes }
-            : s
-        )
-      );
-      toast.success(`Guardian notice logged for ${target.name} (Demo)`);
-      return;
-    }
     try {
       await notifyGuardianRpc(studentId, noteOverride);
       await refreshAll();
@@ -733,18 +536,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (classes.some((c) => c.name.toLowerCase() === cleanName.toLowerCase())) {
       toast.error(`Class "${cleanName}" already exists`);
       return null;
-    }
-    if (isDemoMode) {
-      const created: SchoolClass = {
-        id: `demo-cls-${Date.now()}`,
-        name: cleanName,
-        shortLabel: input.shortLabel?.trim() || deriveClassShortLabel(cleanName),
-        homeroomTeacher: input.homeroomTeacher?.trim() || 'Homeroom Teacher',
-        room: input.room?.trim() || 'Room TBD',
-      };
-      setClasses((prev) => [...prev, created]);
-      toast.success(`Added class ${created.name} (Demo)`);
-      return created;
     }
     try {
       const created = await createClassRecord({
@@ -862,13 +653,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const toggleStationStatus = async (_stationId: string) => {
     const current = stations[0];
     const nextStatus = current?.status === 'Online' ? 'Offline' : 'Online';
-    if (isDemoMode) {
-      setStations((prev) =>
-        prev.map((st) => ({ ...st, status: nextStatus, latencyMs: nextStatus === 'Online' ? 28 : 0 }))
-      );
-      toast.success(`${current?.name ?? 'Main Gate QR A1'} is now ${nextStatus} (Demo)`);
-      return;
-    }
     try {
       await updateGateSettings({
         status: nextStatus,
@@ -888,13 +672,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const setStationQrMode = async (_stationId: string, qrMode: QrStation['qrMode']) => {
-    if (isDemoMode) {
-      setStations((prev) =>
-        prev.map((st) => ({ ...st, qrMode, refreshIntervalSec: qrMode === 'Static Poster' ? 0 : 5 }))
-      );
-      toast.success(`Gate QR mode set to ${qrMode} (Demo)`);
-      return;
-    }
     try {
       await updateGateSettings({
         qr_mode: qrMode,
@@ -910,11 +687,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const setStationRefreshInterval = async (_stationId: string, sec: number) => {
-    if (isDemoMode) {
-      setStations((prev) => prev.map((st) => ({ ...st, refreshIntervalSec: sec })));
-      toast.success(`Gate QR refresh set to ${sec}s (Demo)`);
-      return;
-    }
     try {
       await updateGateSettings({ refresh_interval_sec: sec });
       await refreshAll();
@@ -945,29 +717,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const student = students.find((s) => s.id === input.studentId);
     if (!student) return false;
     const todayKey = getLocalTodayKey();
-    if (isDemoMode) {
-      const nextLeave: LeaveRequest = {
-        id: `demo-leave-${Date.now()}`,
-        studentId: student.id,
-        studentName: student.name,
-        studentCode: student.studentCode,
-        homeroom: student.homeroom,
-        classGroup: student.classGroup,
-        portraitSeed: student.portraitSeed,
-        gender: student.gender,
-        leaveType: input.leaveType,
-        startDate: input.startDate || todayKey,
-        endDate: input.endDate || input.startDate || todayKey,
-        dateRange: input.dateRange.trim() || todayKey,
-        days: Math.max(0.5, input.days),
-        reason: input.reason.trim() || 'Logged by teacher',
-        attachmentName: input.attachmentName,
-        approvalStatus: input.autoApprove !== false ? 'Approved' : 'Pending',
-      };
-      setLeaveRequests((prev) => [nextLeave, ...prev]);
-      toast.success(`${input.leaveType} recorded for ${student.name} (Demo)`);
-      return true;
-    }
     try {
       await createLeaveRecord({
         studentId: student.id,
@@ -996,13 +745,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     leaveId: string,
     approvalStatus: 'Approved' | 'Declined'
   ) => {
-    if (isDemoMode) {
-      setLeaveRequests((prev) =>
-        prev.map((lv) => (lv.id === leaveId ? { ...lv, approvalStatus } : lv))
-      );
-      toast.success(`Leave request ${approvalStatus.toLowerCase()} (Demo)`);
-      return;
-    }
     try {
       await reviewLeaveRpc(leaveId, approvalStatus);
       await refreshAll();
@@ -1020,13 +762,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       toast.success('All leave requests have already been reviewed');
       return;
     }
-    if (isDemoMode) {
-      setLeaveRequests((prev) =>
-        prev.map((lv) => (lv.approvalStatus === 'Pending' ? { ...lv, approvalStatus: 'Approved' } : lv))
-      );
-      toast.success(`Approved ${pending.length} pending leave request(s) (Demo)`);
-      return;
-    }
     try {
       await Promise.all(pending.map((lv) => reviewLeaveRpc(lv.id, 'Approved')));
       await refreshAll();
@@ -1042,11 +777,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const deleteLeaveRequest = async (leaveId: string) => {
     const target = leaveRequests.find((lv) => lv.id === leaveId);
-    if (isDemoMode) {
-      setLeaveRequests((prev) => prev.filter((lv) => lv.id !== leaveId));
-      if (target) toast.success(`Removed leave request for ${target.studentName} (Demo)`);
-      return;
-    }
     try {
       await deleteLeaveRecord(leaveId);
       await refreshAll();
@@ -1061,11 +791,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const updateBellSchedule = async (next: BellSchedule, recalculateToday = true) => {
     const cutoffStr = formatBellCutoffLabel(next);
     const alphaStr = formatAlphaCutoffLabel(next);
-    if (isDemoMode) {
-      setBellSchedule(next);
-      toast.success(`Bell ${cutoffStr} · Alpha ${alphaStr} (Demo)`);
-      return;
-    }
     try {
       await updateBellScheduleRpc(next, recalculateToday);
       await refreshAll();
@@ -1083,13 +808,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const approveRecap = async (studentId: string) => {
-    if (isDemoMode) {
-      setStudents((prev) =>
-        prev.map((st) => (st.id === studentId ? { ...st, recapStatus: 'Approved' } : st))
-      );
-      toast.success('Student attendance recap approved (Demo)');
-      return;
-    }
     try {
       await approveRecapRpc([studentId]);
       await refreshAll();
@@ -1107,13 +825,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       .map((st) => st.id);
     if (ids.length === 0) {
       toast.success('All QR-verified recaps are already approved');
-      return;
-    }
-    if (isDemoMode) {
-      setStudents((prev) =>
-        prev.map((st) => (st.recapStatus === 'QR Verified' ? { ...st, recapStatus: 'Approved' } : st))
-      );
-      toast.success(`Approved ${ids.length} QR-verified student recap(s) (Demo)`);
       return;
     }
     try {
@@ -1157,11 +868,9 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const value = useMemo<AttendanceContextValue>(
     () => ({
       isAuthenticated: Boolean(activeStaff),
-      isDemoMode,
       authLoading,
       dataLoading,
       loginStaff,
-      loginDemo,
       logoutStaff,
       sendPasswordReset: sendStaffPasswordReset,
       activePage,
@@ -1223,16 +932,11 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       approveAllVerifiedRecaps,
       unreadAlertsCount,
       clearUnreadAlerts: () => setUnreadAlertsCount(0),
-      demoNow,
-      effectiveNow: demoNow ?? new Date(),
-      setDemoNow,
     }),
     [
       activeStaff,
-      isDemoMode,
       authLoading,
       dataLoading,
-      loginDemo,
       activePage,
       globalSearch,
       students,
@@ -1253,8 +957,6 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       selectedStudentId,
       selectedStudentTab,
       unreadAlertsCount,
-      demoNow,
-      setDemoNow,
     ]
   );
 

@@ -53,17 +53,14 @@ export default function HomeScreen() {
     unreadCount,
     summaryThisMonth,
     markNotificationRead,
-    demoNow,
   } = useAttendance();
 
-  const [tickNow, setTickNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const id = setInterval(() => setTickNow(new Date()), 15_000);
+    const id = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(id);
   }, []);
-
-  const now = demoNow ?? tickNow;
 
   const todayKey = formatDateKey(now);
   const pendingLeaveToday = leaves.find(

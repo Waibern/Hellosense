@@ -1,4 +1,8 @@
 import { toSupabaseLeaveType } from '../lib/attendance-engine.ts';
+import {
+  inferAttachmentMimeType,
+  MAX_LEAVE_ATTACHMENT_BYTES,
+} from '../lib/attachmentUtils.ts';
 import { requireSupabase, supabase } from '../lib/supabase.ts';
 import {
   mapAttendanceRowsToRecords,
@@ -229,30 +233,25 @@ export async function submitQrScanRpc(parsed: ParsedQrPayload): Promise<{
   };
 }
 
-function inferMimeType(fileName: string): string {
-  const lower = fileName.toLowerCase();
-  if (lower.endsWith('.pdf')) return 'application/pdf';
-  if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.webp')) return 'image/webp';
-  if (lower.endsWith('.heic')) return 'image/heic';
-  return 'image/jpeg';
-}
-
 export async function uploadLeaveAttachment(
   authUserId: string,
   uri: string,
-  fileName?: string
+  fileName?: string,
+  mimeType?: string
 ): Promise<string> {
   const client = requireSupabase();
   const response = await fetch(uri);
   const buffer = await response.arrayBuffer();
-  if (buffer.byteLength > 5 * 1024 * 1024) {
+  if (buffer.byteLength === 0) {
+    throw new Error('File lampiran kosong atau gagal dibaca.');
+  }
+  if (buffer.byteLength > MAX_LEAVE_ATTACHMENT_BYTES) {
     throw new Error('Ukuran lampiran maksimal 5 MB.');
   }
 
-  const safeName = (fileName || `lampiran-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeName = (fileName || `lampiran-${Date.now()}.webp`).replace(/[^a-zA-Z0-9._-]/g, '_');
   const objectPath = `${authUserId}/${Date.now()}-${safeName}`;
-  const contentType = inferMimeType(safeName);
+  const contentType = inferAttachmentMimeType(safeName, mimeType);
 
   const { error } = await client.storage
     .from('leave-attachments')

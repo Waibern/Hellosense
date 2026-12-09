@@ -63,7 +63,6 @@ import {
 } from '@/components/ui/tooltip';
 import { QrStation } from '@/types/attendance';
 import { mintGateQrPayload } from '@/services/kioskService';
-import { buildDemoQrPayload } from '@/data/demoDataset';
 import { computeGateThroughputSeries } from '@/lib/supabaseMappers';
 import { cn } from '@/lib/utils';
 
@@ -82,7 +81,6 @@ export const StationsPage: React.FC = () => {
     stations,
     events,
     students,
-    isDemoMode,
     toggleStationStatus,
     setStationMode,
     setStationQrMode,
@@ -159,13 +157,6 @@ export const StationsPage: React.FC = () => {
       setGateQrPayload('');
       return;
     }
-    if (isDemoMode) {
-      const demo = buildDemoQrPayload(gate);
-      setNonce(demo.token);
-      setGateQrPayload(JSON.stringify(demo));
-      setMintError(null);
-      return;
-    }
     try {
       const signed = await mintGateQrPayload();
       setNonce(signed.token);
@@ -175,7 +166,7 @@ export const StationsPage: React.FC = () => {
       setGateQrPayload('');
       setMintError(err instanceof Error ? err.message : 'Unable to sign gate QR');
     }
-  }, [isOnline, isDemoMode, gate]);
+  }, [isOnline]);
 
   useEffect(() => {
     let cancelled = false;

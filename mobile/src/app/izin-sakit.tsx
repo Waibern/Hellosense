@@ -23,6 +23,8 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TopGradientHeader } from '@/components/ui/TopGradientHeader';
 import { useAttendance } from '@/context/AttendanceContext';
 import { formatDateKey, formatIndonesianDate, formatMonthYear } from '@/lib/attendance-engine';
+import { formatAttachmentByteSize } from '@/lib/attachmentUtils';
+import { optimizeLeavePhoto } from '@/lib/imageCompression';
 import type { LeaveType } from '@/types/attendance';
 
 const WEEKDAYS = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
@@ -48,10 +50,11 @@ function countRangeDays(startKey: string, endKey: string): number {
 export default function IzinSakitScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ date?: string }>();
-  const { leaves, submitLeaveRequest, effectiveNow } = useAttendance();
+  const { leaves, submitLeaveRequest } = useAttendance();
 
-  const todayKey = formatDateKey(effectiveNow);
-  const tomorrow = new Date(effectiveNow);
+  const today = new Date();
+  const todayKey = formatDateKey(today);
+  const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowKey = formatDateKey(tomorrow);
 
@@ -68,6 +71,9 @@ export default function IzinSakitScreen() {
   const [reason, setReason] = useState('');
   const [attachmentName, setAttachmentName] = useState<string | undefined>();
   const [attachmentUri, setAttachmentUri] = useState<string | undefined>();
+  const [attachmentMimeType, setAttachmentMimeType] = useState<string | undefined>();
+  const [attachmentMeta, setAttachmentMeta] = useState<string | undefined>();
+  const [optimizingAttachment, setOptimizingAttachment] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -141,7 +147,49 @@ export default function IzinSakitScreen() {
 
   const totalDays = countRangeDays(startDate, endDate);
 
+  const clearAttachment = () => {
+    setAttachmentUri(undefined);
+    setAttachmentName(undefined);
+    setAttachmentMimeType(undefined);
+    setAttachmentMeta(undefined);
+  };
+
+  const processPickedAsset = async (
+    asset: ImagePicker.ImagePickerAsset,
+    fallbackPrefix: string
+  ) => {
+    setOptimizingAttachment(true);
+    try {
+      const optimized = await optimizeLeavePhoto(
+        asset.uri,
+        asset.fileName,
+        fallbackPrefix
+      );
+      let sizeLabel: string | undefined;
+      try {
+        const res = await fetch(optimized.uri);
+        const blob = await res.blob();
+        if (blob.size > 0) {
+          sizeLabel = formatAttachmentByteSize(blob.size);
+        }
+      } catch {
+        // Optional size indicator; ignore if unavailable
+      }
+      setAttachmentUri(optimized.uri);
+      setAttachmentName(optimized.fileName);
+      setAttachmentMimeType(optimized.mimeType);
+      setAttachmentMeta(
+        [sizeLabel, optimized.format.toUpperCase()].filter(Boolean).join(' · ') || undefined
+      );
+    } catch {
+      setError('Gagal memproses foto lampiran. Silakan coba foto lain.');
+    } finally {
+      setOptimizingAttachment(false);
+    }
+  };
+
   const pickFromGallery = async () => {
+    if (optimizingAttachment || submitting) return;
     setError('');
     try {
       if (Platform.OS !== 'web') {
@@ -153,12 +201,10 @@ export default function IzinSakitScreen() {
       }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.75,
+        quality: 1,
       });
       if (!res.canceled && res.assets[0]) {
-        const asset = res.assets[0];
-        setAttachmentUri(asset.uri);
-        setAttachmentName(asset.fileName || 'lampiran-galeri.jpg');
+        await processPickedAsset(res.assets[0], 'lampiran-galeri');
       }
     } catch {
       setError('Gagal membuka galeri lampiran. Periksa izin penyimpanan.');
@@ -166,6 +212,7 @@ export default function IzinSakitScreen() {
   };
 
   const takePhoto = async () => {
+    if (optimizingAttachment || submitting) return;
     setError('');
     try {
       if (Platform.OS === 'web') {
@@ -179,12 +226,10 @@ export default function IzinSakitScreen() {
       }
       const res = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        quality: 0.75,
+        quality: 1,
       });
       if (!res.canceled && res.assets[0]) {
-        const asset = res.assets[0];
-        setAttachmentUri(asset.uri);
-        setAttachmentName(asset.fileName || `foto-bukti-${Date.now()}.jpg`);
+        await processPickedAsset(res.assets[0], 'foto-bukti');
       }
     } catch {
       setError('Gagal membuka kamera. Pastikan izin kamera aktif.');
@@ -203,14 +248,14 @@ export default function IzinSakitScreen() {
         reason,
         attachmentName,
         attachmentUri,
+        attachmentMimeType,
       });
       if (!res.ok) {
         setError(res.error || 'Gagal mengirim pengajuan.');
         return;
       }
       setReason('');
-      setAttachmentName(undefined);
-      setAttachmentUri(undefined);
+      clearAttachment();
       setSuccessMsg(
         `Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'} terkirim! Menunggu persetujuan wali kelas/admin.`
       );
@@ -455,17 +500,24 @@ export default function IzinSakitScreen() {
                   className="text-[13px] font-medium text-[#1D4ED8] flex-1"
                   numberOfLines={1}
                 >
-                  {attachmentName
+                  {optimizingAttachment
+                    ? 'Mengoptimalkan foto...'
+                    : attachmentName
                     ? `Terlampir: ${attachmentName}`
                     : 'Lampirkan Surat Dokter / Bukti (Opsional)'}
                 </Text>
               </View>
+              {attachmentMeta ? (
+                <View className="px-2 py-0.5 rounded-full bg-white border border-blue-200">
+                  <Text className="text-[10.5px] font-semibold text-[#1D4ED8]">
+                    {attachmentMeta}
+                  </Text>
+                </View>
+              ) : null}
               {attachmentUri ? (
                 <Pressable
-                  onPress={() => {
-                    setAttachmentUri(undefined);
-                    setAttachmentName(undefined);
-                  }}
+                  onPress={clearAttachment}
+                  disabled={optimizingAttachment || submitting}
                   className="w-7 h-7 rounded-full bg-white border border-slate-200 items-center justify-center"
                 >
                   <X size={14} color="#64748B" />
@@ -485,7 +537,10 @@ export default function IzinSakitScreen() {
               {Platform.OS !== 'web' ? (
                 <Pressable
                   onPress={takePhoto}
-                  className="flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#2563EB] active:opacity-85"
+                  disabled={optimizingAttachment || submitting}
+                  className={`flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#2563EB] ${
+                    optimizingAttachment || submitting ? 'opacity-60' : 'active:opacity-85'
+                  }`}
                 >
                   <Camera size={15} color="#FFFFFF" />
                   <Text className="text-[12.5px] font-semibold text-white">
@@ -495,7 +550,10 @@ export default function IzinSakitScreen() {
               ) : null}
               <Pressable
                 onPress={pickFromGallery}
-                className="flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white border border-blue-200 active:bg-blue-50"
+                disabled={optimizingAttachment || submitting}
+                className={`flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white border border-blue-200 ${
+                  optimizingAttachment || submitting ? 'opacity-60' : 'active:bg-blue-50'
+                }`}
               >
                 <ImageIcon size={15} color="#2563EB" />
                 <Text className="text-[12.5px] font-semibold text-[#1D4ED8]">
@@ -524,10 +582,12 @@ export default function IzinSakitScreen() {
             label={
               submitting
                 ? 'Mengirim...'
+                : optimizingAttachment
+                ? 'Memproses Lampiran...'
                 : `Kirim Pengajuan ${type === 'izin' ? 'Izin' : 'Sakit'}`
             }
             size="lg"
-            disabled={submitting}
+            disabled={submitting || optimizingAttachment}
             onPress={handleSubmit}
           />
         </Card>

@@ -99,8 +99,6 @@ export const AttendancePage: React.FC = () => {
     stations,
     leaveRequests,
     bellSchedule,
-    historyRows,
-    isDemoMode,
     globalSearch,
     setAddStudentModalOpen,
     openAddLeaveModal,
@@ -110,11 +108,10 @@ export const AttendancePage: React.FC = () => {
     notifyGuardian,
     updateStudent,
     updateLeaveStatus,
-    effectiveNow,
   } = useAttendance();
   const { language, tr } = useLanguage();
 
-  const todayDate = useMemo(() => startOfDay(effectiveNow), [effectiveNow]);
+  const todayDate = useMemo(() => startOfDay(new Date()), []);
 
   const [activeTab, setActiveTab] = useState<HistoryTab>('today');
   const [viewAll, setViewAll] = useState(false);
@@ -122,7 +119,7 @@ export const AttendancePage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [pickerMode, setPickerMode] = useState<DatePickerMode>('single');
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(() =>
-    startOfDay(effectiveNow)
+    startOfDay(new Date())
   );
   useEffect(() => {
     setSelectedDate(todayDate);
@@ -205,40 +202,7 @@ export const AttendancePage: React.FC = () => {
         setHistoricalStudents([]);
         return;
       }
-      const dateKey = format(target, 'yyyy-MM-dd');
-      if (isDemoMode) {
-        const dayMap = new Map(
-          historyRows
-            .filter((r) => r.attendance_date === dateKey && r.student_id)
-            .map((r) => [r.student_id as string, r])
-        );
-        setHistoricalStudents(
-          students.map((st) => {
-            const row = dayMap.get(st.id);
-            if (!row) {
-              return {
-                ...st,
-                presence: 'Absent' as const,
-                checkInTime: '—',
-                status: 'Awaiting QR' as const,
-                notes: `No attendance record (${dateKey})`,
-                lastScanTime: '—',
-              };
-            }
-            const clock = formatSchoolClock(row.check_in_at);
-            return {
-              ...st,
-              presence: row.presence === 'Check-In' ? ('Check-In' as const) : ('Absent' as const),
-              checkInTime: clock,
-              status: (row.status as AttendanceStatus) ?? 'Awaiting QR',
-              notes: row.notes || st.notes,
-              lastScanTime: clock,
-            };
-          })
-        );
-        return;
-      }
-      fetchAttendanceForDate(dateKey, students)
+      fetchAttendanceForDate(format(target, 'yyyy-MM-dd'), students)
         .then((rows) => {
           if (!cancelled) setHistoricalStudents(rows);
         })
@@ -256,45 +220,35 @@ export const AttendancePage: React.FC = () => {
       const fromKey = format(start, 'yyyy-MM-dd');
       const toKey = format(effectiveEnd, 'yyyy-MM-dd');
 
-      const mapRangeRows = (rows: typeof historyRows) =>
-        students.map((st) => {
-          const stRows = rows.filter((r) => r.student_id === st.id);
-          if (stRows.length === 0) {
-            return {
-              ...st,
-              presence: 'Absent' as const,
-              checkInTime: '—',
-              status: 'Awaiting QR' as const,
-              notes: `No attendance records (${fromKey} – ${toKey})`,
-              lastScanTime: '—',
-            };
-          }
-          const latest = stRows[0];
-          const checkIns = stRows.filter((r) => r.presence === 'Check-In').length;
-          const lateCount = stRows.filter((r) => r.status === 'Late Check-in').length;
-          const clock = formatSchoolClock(latest.check_in_at);
-          return {
-            ...st,
-            presence: checkIns > 0 ? ('Check-In' as const) : ('Absent' as const),
-            checkInTime: clock,
-            status: (latest.status as AttendanceStatus) ?? 'Awaiting QR',
-            notes: `${checkIns} check-in(s), ${lateCount} late (${fromKey} – ${toKey})`,
-            lastScanTime: clock,
-          };
-        });
-
-      if (isDemoMode) {
-        const filtered = historyRows.filter(
-          (r) => r.attendance_date >= fromKey && r.attendance_date <= toKey
-        );
-        setHistoricalStudents(mapRangeRows(filtered));
-        return;
-      }
-
       fetchAttendanceRange(fromKey, toKey)
         .then((rows) => {
           if (cancelled) return;
-          setHistoricalStudents(mapRangeRows(rows));
+          const mapped = students.map((st) => {
+            const stRows = rows.filter((r) => r.student_id === st.id);
+            if (stRows.length === 0) {
+              return {
+                ...st,
+                presence: 'Absent' as const,
+                checkInTime: '—',
+                status: 'Awaiting QR' as const,
+                notes: `No attendance records (${fromKey} – ${toKey})`,
+                lastScanTime: '—',
+              };
+            }
+            const latest = stRows[0];
+            const checkIns = stRows.filter((r) => r.presence === 'Check-In').length;
+            const lateCount = stRows.filter((r) => r.status === 'Late Check-in').length;
+            const clock = formatSchoolClock(latest.check_in_at);
+            return {
+              ...st,
+              presence: checkIns > 0 ? ('Check-In' as const) : ('Absent' as const),
+              checkInTime: clock,
+              status: (latest.status as AttendanceStatus) ?? 'Awaiting QR',
+              notes: `${checkIns} check-in(s), ${lateCount} late (${fromKey} – ${toKey})`,
+              lastScanTime: clock,
+            };
+          });
+          setHistoricalStudents(mapped);
         })
         .catch(() => {
           if (!cancelled) setHistoricalStudents([]);
@@ -304,7 +258,7 @@ export const AttendancePage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isViewingToday, pickerMode, selectedDate, dateRange, todayDate, students, isDemoMode, historyRows]);
+  }, [isViewingToday, pickerMode, selectedDate, dateRange, todayDate, students]);
 
   const scopedDateStudents = useMemo(() => {
     if (isViewingToday) return students;

@@ -65,8 +65,6 @@ export const AttendanceRecapPage: React.FC = () => {
     classes,
     leaveRequests,
     events,
-    historyRows,
-    isDemoMode,
     globalSearch,
     updateLeaveStatus,
     approveAllPendingLeaves,
@@ -105,12 +103,6 @@ export const AttendanceRecapPage: React.FC = () => {
   }, [pickerMode, singleDate, dateRange]);
 
   useEffect(() => {
-    if (isDemoMode) {
-      setRangeRows(
-        historyRows.filter((r) => r.attendance_date >= fromKey && r.attendance_date <= toKey)
-      );
-      return;
-    }
     let cancelled = false;
     fetchAttendanceRange(fromKey, toKey)
       .then((rows) => {
@@ -122,7 +114,7 @@ export const AttendanceRecapPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [fromKey, toKey, isDemoMode, historyRows]);
+  }, [fromKey, toKey]);
 
   useEffect(() => {
     if (classFilter !== 'All' && !classes.some((c) => c.name === classFilter)) {
