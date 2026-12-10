@@ -34,7 +34,7 @@ import { Label } from '@/components/ui/label';
 const SLIDE_DURATION_SEC = 4.2;
 const SLIDE_TRANSITION_LEAD_SEC = 0.42;
 
-const IPAD_CHASSIS_DEPTHS = [0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 5.6, 6.3, 7.0];
+const IPAD_CHASSIS_DEPTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 const HERO_HEADLINES: string[][] = [
   ['Empowering', 'smarter', 'school', 'attendance'],
@@ -515,7 +515,7 @@ export const LoginPage: React.FC = () => {
                       top: '78.5%',
                       x: '-50%',
                       y: '-50%',
-                      scale: 1.38,
+                      scale: 1,
                       rotateX: 16,
                       rotateY: -14,
                       rotateZ: 40.5,
@@ -526,7 +526,7 @@ export const LoginPage: React.FC = () => {
                       top: '83%',
                       x: '-50%',
                       y: '-50%',
-                      scale: 1.32,
+                      scale: 0.96,
                       rotateX: 20,
                       rotateY: -12,
                       rotateZ: 42.5,
@@ -540,7 +540,7 @@ export const LoginPage: React.FC = () => {
                       top: tabletFocused ? '56%' : '78.5%',
                       x: '-50%',
                       y: '-50%',
-                      scale: tabletFocused ? 0.94 : 1.38,
+                      scale: tabletFocused ? 0.68 : 1,
                       rotateX: tabletFocused ? 0 : 16,
                       rotateY: tabletFocused ? 0 : -14,
                       rotateZ: tabletFocused ? 0 : 40.5,
@@ -552,7 +552,7 @@ export const LoginPage: React.FC = () => {
                         top: '56%',
                         x: '-50%',
                         y: '-50%',
-                        scale: 0.94,
+                        scale: 0.68,
                         rotateX: 0,
                         rotateY: 0,
                         rotateZ: 0,
@@ -563,7 +563,7 @@ export const LoginPage: React.FC = () => {
                         top: '78.5%',
                         x: '-50%',
                         y: '-50%',
-                        scale: 1.38,
+                        scale: 1,
                         rotateX: 16,
                         rotateY: -14,
                         rotateZ: 40.5,
@@ -588,7 +588,7 @@ export const LoginPage: React.FC = () => {
                   ? 'Exit full-screen dashboard preview'
                   : 'Expand dashboard preview to center'
               }
-              className={`pointer-events-auto absolute w-[min(68vw,110dvh)] focus-visible:outline-none ${
+              className={`pointer-events-auto absolute w-[min(93.84vw,151.8dvh)] focus-visible:outline-none ${
                 tabletFocused ? 'cursor-zoom-out' : 'cursor-pointer'
               }`}
               style={{
@@ -608,20 +608,20 @@ export const LoginPage: React.FC = () => {
                 {/* Grounded Two-Tier 3D Cast Shadow Falling Down-Left on Blue Panel */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#02123E]/55 blur-[32px] transition-transform duration-500"
+                  className="pointer-events-none absolute inset-0 rounded-[46px] bg-[#02123E]/55 blur-[44px] transition-transform duration-500"
                   style={{
                     transform: tabletFocused
-                      ? 'translate3d(0px, 26px, -24px) scale(0.98)'
-                      : 'translate3d(-22px, 34px, -28px) scale(0.98)',
+                      ? 'translate3d(0px, 36px, -33px) scale(0.98)'
+                      : 'translate3d(-30px, 47px, -38px) scale(0.98)',
                   }}
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#020E36]/35 blur-[14px] transition-transform duration-500"
+                  className="pointer-events-none absolute inset-0 rounded-[46px] bg-[#020E36]/35 blur-[19px] transition-transform duration-500"
                   style={{
                     transform: tabletFocused
-                      ? 'translate3d(0px, 14px, -14px) scale(0.99)'
-                      : 'translate3d(-10px, 16px, -15px) scale(0.99)',
+                      ? 'translate3d(0px, 19px, -19px) scale(0.99)'
+                      : 'translate3d(-14px, 22px, -21px) scale(0.99)',
                   }}
                 />
 
@@ -632,7 +632,7 @@ export const LoginPage: React.FC = () => {
                     <div
                       key={depth}
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-[32px]"
+                      className="pointer-events-none absolute inset-0 rounded-[44px]"
                       style={{
                         transform: `translateZ(-${depth}px)`,
                         background: isRear
@@ -641,67 +641,67 @@ export const LoginPage: React.FC = () => {
                       }}
                     >
                       {/* Antenna seam alignment along extruded side profile */}
-                      <span className="absolute top-0 left-[48px] h-[2.5px] w-[3px] bg-[#2D3748]/85" />
-                      <span className="absolute bottom-0 left-[48px] h-[2.5px] w-[3px] bg-[#2D3748]/85" />
+                      <span className="absolute top-0 left-[66px] h-[3.5px] w-[4px] bg-[#2D3748]/85" />
+                      <span className="absolute bottom-0 left-[66px] h-[3.5px] w-[4px] bg-[#2D3748]/85" />
                     </div>
                   );
                 })}
 
                 {/* Front Anodized Silver/Titanium Chamfered Rim + Specular Lip */}
                 <div
-                  className="relative rounded-[32px] p-[2.5px]"
+                  className="relative rounded-[44px] p-[3.5px]"
                   style={{
                     transform: 'translateZ(0px)',
                     background:
                       'linear-gradient(138deg, #EDF1F6 0%, #CFD6E0 26%, #A3AEBD 56%, #E2E8F0 80%, #8E99AA 100%)',
                     boxShadow:
-                      'inset 0 0.75px 0 rgba(255,255,255,0.85), 0 18px 40px -14px rgba(2,16,56,0.42)',
+                      'inset 0 1px 0 rgba(255,255,255,0.85), 0 24px 55px -18px rgba(2,16,56,0.42)',
                   }}
                 >
                   {/* Dark Cellular Antenna Bands Flush in Aluminum Frame */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-[48px] z-20 h-[2.5px] w-[3px] bg-[#334155]"
+                    className="pointer-events-none absolute top-0 left-[66px] z-20 h-[3.5px] w-[4px] bg-[#334155]"
                   />
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute bottom-0 left-[48px] z-20 h-[2.5px] w-[3px] bg-[#334155]"
+                    className="pointer-events-none absolute bottom-0 left-[66px] z-20 h-[3.5px] w-[4px] bg-[#334155]"
                   />
 
                   {/* Precision Dark Gasket Separating Aluminum Unibody from Glass */}
-                  <div className="rounded-[29.5px] bg-[#04060A] p-[1px]">
-                    {/* Obsidian Ceramic Glass Bezel (Concentric Corner Radii: 28.5px - 14.5px = 14px) */}
+                  <div className="rounded-[40.5px] bg-[#04060A] p-[1.5px]">
+                    {/* Obsidian Ceramic Glass Bezel (Concentric Corner Radii: 39px - 20px = 19px) */}
                     <div
-                      className="relative rounded-[28.5px] bg-[#090B10] p-[14.5px]"
+                      className="relative rounded-[39px] bg-[#090B10] p-[20px]"
                       style={{
                         boxShadow:
-                          'inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 2px rgba(255,255,255,0.05)',
+                          'inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 1.5px 3px rgba(255,255,255,0.05)',
                       }}
                     >
                       {/* TrueDepth Camera Assembly Centered on Left Bezel */}
                       <span
                         aria-hidden="true"
-                        className="absolute top-1/2 left-[6px] flex size-[7px] -translate-y-1/2 items-center justify-center rounded-full bg-[#030407] ring-1 ring-white/10 shadow-[inset_0_1px_1px_rgba(0,0,0,0.95)]"
+                        className="absolute top-1/2 left-[8px] flex size-[9.5px] -translate-y-1/2 items-center justify-center rounded-full bg-[#030407] ring-1 ring-white/10 shadow-[inset_0_1px_1.5px_rgba(0,0,0,0.95)]"
                       >
                         <span
-                          className="relative size-[3.5px] rounded-full"
+                          className="relative size-[4.5px] rounded-full"
                           style={{
                             background:
                               'radial-gradient(circle at 38% 35%, #2563EB 0%, #1E293B 55%, #020617 100%)',
                           }}
                         >
-                          <span className="absolute top-[0.5px] left-[0.5px] size-[1px] rounded-full bg-white/75" />
+                          <span className="absolute top-[0.5px] left-[0.5px] size-[1.5px] rounded-full bg-white/75" />
                         </span>
                       </span>
 
-                      {/* Crisp Screen Surface with Looping HelloSense Multi-Page Dashboard Video */}
-                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[14px] bg-[#F3F5F8] ring-1 ring-black/75 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
+                      {/* Crisp 1:1 Native-Scale Screen Surface with Looping HelloSense Multi-Page Dashboard Video */}
+                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[19px] bg-[#F3F5F8] ring-1 ring-black/75 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
                         {reducedMotion ? (
                           <img
                             src={dashboardPreview}
                             alt="HelloSense live attendance dashboard preview"
                             draggable={false}
-                            className="block size-full object-cover object-left-top select-none"
+                            className="block size-full object-cover object-left-top contrast-[1.03] saturate-[1.04] select-none"
                           />
                         ) : (
                           <video
@@ -714,7 +714,7 @@ export const LoginPage: React.FC = () => {
                             playsInline
                             preload="auto"
                             aria-label="HelloSense dashboard switching between Dashboard, Students, and Attendance pages"
-                            className="block size-full object-cover object-left-top select-none"
+                            className="block size-full object-cover object-left-top contrast-[1.03] saturate-[1.04] select-none"
                           />
                         )}
                         {/* Subtle Studio Anti-Reflective Edge Sheen Without Washing Out UI */}
@@ -723,7 +723,7 @@ export const LoginPage: React.FC = () => {
                           className="pointer-events-none absolute inset-0"
                           style={{
                             background:
-                              'linear-gradient(124deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 24%, rgba(255,255,255,0) 48%, rgba(15,23,42,0.04) 100%)',
+                              'linear-gradient(124deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0.01) 22%, rgba(255,255,255,0) 44%, rgba(15,23,42,0.03) 100%)',
                           }}
                         />
                       </div>
