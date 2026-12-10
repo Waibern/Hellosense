@@ -1,63 +1,63 @@
 <p align="center">
   <a href="https://waibern.github.io/Hellosense/">
-    <img src="./src/assets/hellosense-icon.png" width="80" height="80" alt="Logo HelloSense" />
+    <img src="./src/assets/hellosense-icon.png" width="80" height="80" alt="HelloSense logo" />
   </a>
 </p>
 
 <h1 align="center">HelloSense</h1>
 
-<p align="center">Absensi sekolah pakai QR dinamis, langsung dari HP siswa ke dashboard guru.</p>
+<p align="center">School QR attendance, straight from a student's phone to the teacher's dashboard.</p>
 
 <p align="center">
-  <a href="https://waibern.github.io/Hellosense/"><strong>Demo Web</strong></a> ·
+  <a href="https://waibern.github.io/Hellosense/"><strong>Web Demo</strong></a> ·
   <a href="https://github.com/Waibern/Hellosense/releases/latest/download/HelloSense.apk">Android APK</a> ·
   <a href="https://github.com/Waibern/Hellosense/releases">Releases</a> ·
-  <a href="./PRODUCT.md">Produk</a> ·
-  <a href="./DESIGN.md">Desain</a> ·
+  <a href="./PRODUCT.md">Product</a> ·
+  <a href="./DESIGN.md">Design</a> ·
   <a href="./BACKEND_DATABASE_PLAN.md">Database</a>
 </p>
 
 <p align="center">
   <a href="https://waibern.github.io/Hellosense/">
-    <img src="./src/assets/hellosense-readme-preview.png" width="100%" alt="Dashboard web HelloSense di desktop berdampingan dengan aplikasi mobile siswa" />
+    <img src="./src/assets/hellosense-readme-preview.png" width="100%" alt="HelloSense web dashboard on desktop alongside the student mobile app" />
   </a>
 </p>
 
-Siswa scan QR di gerbang sekolah lewat HP. Begitu masuk, data absen langsung muncul di dashboard web buat admin, koordinator, wali kelas, dan petugas gerbang.
+Students scan a dynamic QR code at the school gate from their phone. Once checked in, attendance updates show up right away on the web dashboard for admins, coordinators, homeroom teachers, and gate staff.
 
-Dibangun pakai React + Vite (web), Expo / React Native (Android, iOS, Web), dan Supabase + PostgreSQL.
+Built with React + Vite on the web, Expo / React Native on mobile (Android, iOS, and Web), and Supabase + PostgreSQL underneath.
 
-## Yang didapat
+## What you get
 
-- **QR berubah terus.** Kios gerbang muter token tiap beberapa detik lewat [`mint-gate-qr`](./supabase/functions/mint-gate-qr) dan diverifikasi server (`submit_scan`). Screenshot QR lama langsung ditolak.
-- **HP dan web nyambung.** Satu backend Supabase. Siswa scan atau kirim izin dari HP, wali kelas langsung lihat status dan notifikasinya di web.
-- **Fitur siswa lengkap.** Cek status hari ini, kalender bulanan (`Hadir`, `Terlambat`, `Izin`, `Sakit`, `Alpha`), sampai upload surat izin/sakit dari kamera atau galeri.
-- **Kontrol staf di web.** Ada mode kios QR Gate, grafik jam masuk & ketepatan waktu, override absen manual, approval izin, dan ekspor rekap.
-- **Alpha otomatis.** Siswa yang belum scan atau izin lewat batas jam langsung ditandai `Alpha` oleh `pg_cron` (`mark_alpha`).
-- **Bisa dicoba langsung.** Buka [demo web](https://waibern.github.io/Hellosense/) dan klik **Demo** buat lihat semua halaman tanpa bikin akun.
+- **Rotating QR codes, not static posters.** The gate kiosk mints a new token every few seconds via [`mint-gate-qr`](./supabase/functions/mint-gate-qr), and `submit_scan` checks its HMAC signature and expiry on the server. Old QR photos or screenshots get rejected.
+- **Phone and web stay in sync.** One Supabase backend. Students scan at the gate or send leave requests from their phone, and staff see live check-in pop-ups and updates on the web without refreshing.
+- **More than a scanner.** Students can check today's status, browse their monthly calendar (`Present`, `Late`, `Excused`, `Sick`, `Alpha`), and upload leave or doctor notes from camera or gallery.
+- **Full staff control.** Run the QR Gate kiosk view, monitor arrival times and on-time trends, override attendance manually when a phone acts up, review leave passes, and export date-range recaps.
+- **Auto-alpha cutoff.** Students who haven't scanned or filed leave past the cutoff time get marked `Alpha` automatically by `pg_cron` (`mark_alpha`).
+- **Try it with zero setup.** Open the [web demo](https://waibern.github.io/Hellosense/) and click **Demo** on the login screen to click through everything with local sample data.
 
-## Unduh & Jalanin
+## Download & Run
 
 | Platform | Link |
 | --- | --- |
-| Dashboard Web (Demo) | [waibern.github.io/Hellosense](https://waibern.github.io/Hellosense/) |
+| Web Dashboard (Demo) | [waibern.github.io/Hellosense](https://waibern.github.io/Hellosense/) |
 | Android (APK) | [HelloSense.apk (v1.0.0)](https://github.com/Waibern/Hellosense/releases/latest/download/HelloSense.apk) |
-| Semua Rilis | [GitHub Releases](https://github.com/Waibern/Hellosense/releases) |
+| All Releases | [GitHub Releases](https://github.com/Waibern/Hellosense/releases) |
 
 ### Supabase
 
-Jalankan SQL di [`supabase/migrations/`](./supabase/migrations/) (`001_init.sql`–`005_gender_avatars.sql`) lalu [`supabase/seed.sql`](./supabase/seed.sql), deploy `mint-gate-qr` & `admin-manage-user`, dan bikin akun awal:
+Run the SQL files in [`supabase/migrations/`](./supabase/migrations/) (`001_init.sql`–`005_gender_avatars.sql`) followed by [`supabase/seed.sql`](./supabase/seed.sql), deploy `mint-gate-qr` & `admin-manage-user`, and provision initial accounts:
 
 ```bash
 SUPABASE_URL=https://<project-ref>.supabase.co \
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
-PROVISION_DEFAULT_PASSWORD=<password-awal> \
+PROVISION_DEFAULT_PASSWORD=<initial-password> \
 node scripts/provision-auth-users.mjs
 ```
 
 ### Web
 
-Salin [`.env.example`](./.env.example) ke `.env.local`, isi kredensial Supabase, lalu:
+Copy [`.env.example`](./.env.example) to `.env.local`, fill in your Supabase credentials, and run:
 
 ```bash
 npm install
@@ -66,7 +66,7 @@ npm run dev
 
 ### Mobile
 
-Salin [`mobile/.env.example`](./mobile/.env.example) ke `mobile/.env`, isi kredensial Supabase, lalu:
+Copy [`mobile/.env.example`](./mobile/.env.example) to `mobile/.env`, add your Supabase credentials, and run:
 
 ```bash
 cd mobile && npm install
@@ -75,15 +75,15 @@ npm run android  # Android
 npm run ios      # iOS
 ```
 
-Build APK rilis: `cd mobile/android && ./gradlew assembleRelease`.
+Build a release Android APK: `cd mobile/android && ./gradlew assembleRelease`.
 
 ## Docs
 
-- [`PRODUCT.md`](./PRODUCT.md) — alur produk & kebutuhan peran
-- [`DESIGN.md`](./DESIGN.md) — warna, tipografi, & aturan UI
-- [`BACKEND_DATABASE_PLAN.md`](./BACKEND_DATABASE_PLAN.md) — skema tabel, RLS, & RPC
+- [`PRODUCT.md`](./PRODUCT.md) — product flow & role requirements
+- [`DESIGN.md`](./DESIGN.md) — colors, typography, & UI rules
+- [`BACKEND_DATABASE_PLAN.md`](./BACKEND_DATABASE_PLAN.md) — schema, RLS, & RPC details
 
-## Catatan
+## Notes
 
-- Cek & tes lokal: `npm test && npm run build` (web), `cd mobile && npm test && npx tsc --noEmit` (mobile).
-- Jangan jalankan ulang `001_init.sql` / `seed.sql` di database aktif, dan jangan commit `.env.local`, `mobile/.env`, service role key, atau keystore rilis.
+- Local checks: `npm test && npm run build` (web), `cd mobile && npm test && npx tsc --noEmit` (mobile).
+- Don't re-run `001_init.sql` or `seed.sql` against an active database, and never commit `.env.local`, `mobile/.env`, service role keys, or release keystores.
