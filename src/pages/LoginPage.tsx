@@ -34,27 +34,35 @@ import { Label } from '@/components/ui/label';
 const SLIDE_DURATION_SEC = 4.2;
 const SLIDE_TRANSITION_LEAD_SEC = 0.42;
 
+const IPAD_CHASSIS_DEPTHS = [0.7, 1.4, 2.1, 2.8, 3.5, 4.2, 4.9, 5.6, 6.3, 7.0];
+
 const HERO_HEADLINES: string[][] = [
   ['Empowering', 'smarter', 'school', 'attendance'],
   ['Instant', 'QR', 'check-in', 'for', 'every', 'class'],
   ['Real-time', 'roll', 'call', 'across', 'your', 'school'],
 ];
 
+const HelloSenseStarburst: React.FC<{ className?: string }> = ({
+  className = 'size-4',
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    className={className}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.1"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <path d="M12 4v3.5M12 16.5V20M4 12h3.5M16.5 12H20M6.34 6.34l2.48 2.48M15.18 15.18l2.48 2.48M17.66 6.34l-2.48 2.48M8.82 15.18l-2.48 2.48" />
+  </svg>
+);
+
 const HelloSenseLogoMark: React.FC<{ className?: string }> = ({ className = 'size-7' }) => (
   <span
     className={`flex shrink-0 items-center justify-center rounded-full bg-foreground text-background ${className}`}
   >
-    <svg
-      viewBox="0 0 24 24"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M12 4v3.5M12 16.5V20M4 12h3.5M16.5 12H20M6.34 6.34l2.48 2.48M15.18 15.18l2.48 2.48M17.66 6.34l-2.48 2.48M8.82 15.18l-2.48 2.48" />
-    </svg>
+    <HelloSenseStarburst className="size-4" />
   </span>
 );
 
@@ -101,8 +109,8 @@ export const LoginPage: React.FC = () => {
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    const factorX = tabletFocused ? 4 : 8;
-    const factorY = tabletFocused ? 5 : 10;
+    const factorX = tabletFocused ? 3.5 : 5.5;
+    const factorY = tabletFocused ? 4.5 : 6.5;
     rawTiltX.set(-ny * factorX);
     rawTiltY.set(nx * factorY);
   };
@@ -417,9 +425,10 @@ export const LoginPage: React.FC = () => {
 
           {/* Top Header Row: Title + Two-Line Headline + Close Pill When Expanded */}
           <div className="relative z-20 flex items-start justify-between gap-6">
-            <div className="max-w-[370px] xl:max-w-[420px]">
-              <p className="text-[16px] font-normal tracking-[-0.015em] text-white/95">
-                HelloSense Dashboard
+            <div className="max-w-[320px] xl:max-w-[375px]">
+              <p className="inline-flex items-center gap-2 text-[16px] font-normal tracking-[-0.015em] text-white/95">
+                <HelloSenseStarburst className="size-[18px] shrink-0 text-white" />
+                <span>HelloSense Dashboard</span>
               </p>
 
               <h2
@@ -489,12 +498,12 @@ export const LoginPage: React.FC = () => {
             </AnimatePresence>
           </div>
 
-          {/* Real 3D Tilted Obsidian iPad Pro Displaying Actual HelloSense Dashboard Screenshot */}
+          {/* Real 3D Tilted Titanium/Aluminum iPad Pro Displaying Actual HelloSense Dashboard */}
           <div
             className="pointer-events-none absolute inset-0 z-10"
             style={{
-              perspective: '1350px',
-              perspectiveOrigin: tabletFocused ? '50% 50%' : '38% 44%',
+              perspective: '122dvh',
+              perspectiveOrigin: tabletFocused ? '50% 50%' : '50% 75%',
             }}
           >
             <motion.div
@@ -502,36 +511,39 @@ export const LoginPage: React.FC = () => {
                 reducedMotion
                   ? {
                       opacity: 0,
-                      left: '98%',
-                      top: '64%',
+                      left: '120.5%',
+                      top: '78.5%',
                       x: '-50%',
                       y: '-50%',
-                      scale: 0.92,
+                      scale: 1.38,
+                      rotateX: 16,
+                      rotateY: -14,
+                      rotateZ: 40.5,
                     }
                   : {
                       opacity: 0,
-                      left: '98%',
-                      top: '68%',
+                      left: '120.5%',
+                      top: '83%',
                       x: '-50%',
                       y: '-50%',
-                      scale: 0.92,
-                      rotateX: 26,
-                      rotateY: -30,
-                      rotateZ: 26,
+                      scale: 1.32,
+                      rotateX: 20,
+                      rotateY: -12,
+                      rotateZ: 42.5,
                     }
               }
               animate={
                 reducedMotion
                   ? {
                       opacity: 1,
-                      left: tabletFocused ? '50%' : '98%',
-                      top: tabletFocused ? '56%' : '64%',
+                      left: tabletFocused ? '50%' : '120.5%',
+                      top: tabletFocused ? '56%' : '78.5%',
                       x: '-50%',
                       y: '-50%',
-                      scale: tabletFocused ? 1 : 0.92,
-                      rotateX: 0,
-                      rotateY: 0,
-                      rotateZ: 0,
+                      scale: tabletFocused ? 0.94 : 1.38,
+                      rotateX: tabletFocused ? 0 : 16,
+                      rotateY: tabletFocused ? 0 : -14,
+                      rotateZ: tabletFocused ? 0 : 40.5,
                     }
                   : tabletFocused
                     ? {
@@ -540,21 +552,21 @@ export const LoginPage: React.FC = () => {
                         top: '56%',
                         x: '-50%',
                         y: '-50%',
-                        scale: 1,
+                        scale: 0.94,
                         rotateX: 0,
                         rotateY: 0,
                         rotateZ: 0,
                       }
                     : {
                         opacity: 1,
-                        left: '98%',
-                        top: '64%',
+                        left: '120.5%',
+                        top: '78.5%',
                         x: '-50%',
                         y: '-50%',
-                        scale: 0.92,
-                        rotateX: 18,
-                        rotateY: -22,
-                        rotateZ: 21,
+                        scale: 1.38,
+                        rotateX: 16,
+                        rotateY: -14,
+                        rotateZ: 40.5,
                       }
               }
               transition={showcaseTransition}
@@ -576,7 +588,7 @@ export const LoginPage: React.FC = () => {
                   ? 'Exit full-screen dashboard preview'
                   : 'Expand dashboard preview to center'
               }
-              className={`pointer-events-auto absolute w-[min(74vw,980px)] focus-visible:outline-none ${
+              className={`pointer-events-auto absolute w-[min(68vw,110dvh)] focus-visible:outline-none ${
                 tabletFocused ? 'cursor-zoom-out' : 'cursor-pointer'
               }`}
               style={{
@@ -593,90 +605,128 @@ export const LoginPage: React.FC = () => {
                 }}
                 className="relative"
               >
-                {/* Grounded 3D Cast Shadow floating behind the tablet */}
+                {/* Grounded Two-Tier 3D Cast Shadow Falling Down-Left on Blue Panel */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#02123A]/60 blur-[34px] transition-transform duration-500"
+                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#02123E]/55 blur-[32px] transition-transform duration-500"
                   style={{
                     transform: tabletFocused
-                      ? 'translate3d(0px, 32px, -44px) scale(0.97)'
-                      : 'translate3d(-24px, 40px, -44px) scale(0.96)',
+                      ? 'translate3d(0px, 26px, -24px) scale(0.98)'
+                      : 'translate3d(-22px, 34px, -28px) scale(0.98)',
+                  }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-[34px] bg-[#020E36]/35 blur-[14px] transition-transform duration-500"
+                  style={{
+                    transform: tabletFocused
+                      ? 'translate3d(0px, 14px, -14px) scale(0.99)'
+                      : 'translate3d(-10px, 16px, -15px) scale(0.99)',
                   }}
                 />
 
-                {/* 3D Extruded Brushed Aluminum Chassis Thickness Layers */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#64748B] via-[#1E293B] to-[#090D16] ring-1 ring-white/15 transition-transform duration-500"
-                  style={{
-                    transform: tabletFocused
-                      ? 'translate3d(0px, 4px, -11px)'
-                      : 'translate3d(-7px, 7px, -11px)',
-                  }}
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#94A3B8] via-[#334155] to-[#0F172A] ring-1 ring-white/20 transition-transform duration-500"
-                  style={{
-                    transform: tabletFocused
-                      ? 'translate3d(0px, 2px, -6px)'
-                      : 'translate3d(-4px, 4px, -6px)',
-                  }}
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[32px] bg-gradient-to-br from-[#CBD5E1]/70 via-[#475569] to-[#111827] transition-transform duration-500"
-                  style={{
-                    transform: tabletFocused
-                      ? 'translate3d(0px, 1px, -3px)'
-                      : 'translate3d(-2px, 2px, -3px)',
-                  }}
-                />
-
-                {/* Metallic Outer Frame Rim + Chamfered Highlight */}
-                <div
-                  className="relative rounded-[32px] bg-gradient-to-br from-[#94A3B8] via-[#1E293B] to-[#070A12] p-[2px] shadow-[0_28px_64px_-12px_rgba(3,20,58,0.55)]"
-                  style={{ transform: 'translateZ(0px)' }}
-                >
-                  {/* Glossy Obsidian iPad Bezel */}
-                  <div className="relative rounded-[30px] bg-[#0B0E14] p-[13px] ring-1 ring-inset ring-white/12">
-                    {/* Subtle iPad Camera Dot on Left Bezel */}
-                    <span
+                {/* Seamless 3D Extruded Machined Aluminum Unibody Chassis */}
+                {IPAD_CHASSIS_DEPTHS.map((depth, idx) => {
+                  const isRear = idx >= IPAD_CHASSIS_DEPTHS.length - 2;
+                  return (
+                    <div
+                      key={depth}
                       aria-hidden="true"
-                      className="absolute top-1/2 left-[5px] size-[4px] -translate-y-1/2 rounded-full bg-[#1F2937] ring-1 ring-white/15"
-                    />
-                    {/* Crisp Screen Surface with Looping HelloSense Multi-Page Dashboard Video */}
-                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[18px] bg-[#F3F5F8] ring-1 ring-white/14">
-                      {reducedMotion ? (
-                        <img
-                          src={dashboardPreview}
-                          alt="HelloSense live attendance dashboard preview"
-                          draggable={false}
-                          className="block size-full object-cover object-left-top select-none"
-                        />
-                      ) : (
-                        <video
-                          ref={videoRef}
-                          src={dashboardLoopVideo}
-                          poster={dashboardPreview}
-                          autoPlay
-                          loop
-                          muted
-                          playsInline
-                          preload="auto"
-                          aria-label="HelloSense dashboard switching between Dashboard, Students, and Attendance pages"
-                          className="block size-full object-cover object-left-top select-none"
-                        />
-                      )}
-                      {/* Realistic Diagonal Glass Reflection Sheen */}
-                      <div
+                      className="pointer-events-none absolute inset-0 rounded-[32px]"
+                      style={{
+                        transform: `translateZ(-${depth}px)`,
+                        background: isRear
+                          ? 'linear-gradient(145deg, #6E7A8C 0%, #525E70 54%, #3D4758 100%)'
+                          : 'linear-gradient(145deg, #CFD7E2 0%, #A7B2C2 48%, #7F8B9C 100%)',
+                      }}
+                    >
+                      {/* Antenna seam alignment along extruded side profile */}
+                      <span className="absolute top-0 left-[48px] h-[2.5px] w-[3px] bg-[#2D3748]/85" />
+                      <span className="absolute bottom-0 left-[48px] h-[2.5px] w-[3px] bg-[#2D3748]/85" />
+                    </div>
+                  );
+                })}
+
+                {/* Front Anodized Silver/Titanium Chamfered Rim + Specular Lip */}
+                <div
+                  className="relative rounded-[32px] p-[2.5px]"
+                  style={{
+                    transform: 'translateZ(0px)',
+                    background:
+                      'linear-gradient(138deg, #EDF1F6 0%, #CFD6E0 26%, #A3AEBD 56%, #E2E8F0 80%, #8E99AA 100%)',
+                    boxShadow:
+                      'inset 0 0.75px 0 rgba(255,255,255,0.85), 0 18px 40px -14px rgba(2,16,56,0.42)',
+                  }}
+                >
+                  {/* Dark Cellular Antenna Bands Flush in Aluminum Frame */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 left-[48px] z-20 h-[2.5px] w-[3px] bg-[#334155]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-0 left-[48px] z-20 h-[2.5px] w-[3px] bg-[#334155]"
+                  />
+
+                  {/* Precision Dark Gasket Separating Aluminum Unibody from Glass */}
+                  <div className="rounded-[29.5px] bg-[#04060A] p-[1px]">
+                    {/* Obsidian Ceramic Glass Bezel (Concentric Corner Radii: 28.5px - 14.5px = 14px) */}
+                    <div
+                      className="relative rounded-[28.5px] bg-[#090B10] p-[14.5px]"
+                      style={{
+                        boxShadow:
+                          'inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 2px rgba(255,255,255,0.05)',
+                      }}
+                    >
+                      {/* TrueDepth Camera Assembly Centered on Left Bezel */}
+                      <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          background:
-                            'linear-gradient(122deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.06) 28%, rgba(255,255,255,0) 54%, rgba(15,23,42,0.08) 100%)',
-                        }}
-                      />
+                        className="absolute top-1/2 left-[6px] flex size-[7px] -translate-y-1/2 items-center justify-center rounded-full bg-[#030407] ring-1 ring-white/10 shadow-[inset_0_1px_1px_rgba(0,0,0,0.95)]"
+                      >
+                        <span
+                          className="relative size-[3.5px] rounded-full"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 38% 35%, #2563EB 0%, #1E293B 55%, #020617 100%)',
+                          }}
+                        >
+                          <span className="absolute top-[0.5px] left-[0.5px] size-[1px] rounded-full bg-white/75" />
+                        </span>
+                      </span>
+
+                      {/* Crisp Screen Surface with Looping HelloSense Multi-Page Dashboard Video */}
+                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[14px] bg-[#F3F5F8] ring-1 ring-black/75 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
+                        {reducedMotion ? (
+                          <img
+                            src={dashboardPreview}
+                            alt="HelloSense live attendance dashboard preview"
+                            draggable={false}
+                            className="block size-full object-cover object-left-top select-none"
+                          />
+                        ) : (
+                          <video
+                            ref={videoRef}
+                            src={dashboardLoopVideo}
+                            poster={dashboardPreview}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            preload="auto"
+                            aria-label="HelloSense dashboard switching between Dashboard, Students, and Attendance pages"
+                            className="block size-full object-cover object-left-top select-none"
+                          />
+                        )}
+                        {/* Subtle Studio Anti-Reflective Edge Sheen Without Washing Out UI */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            background:
+                              'linear-gradient(124deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 24%, rgba(255,255,255,0) 48%, rgba(15,23,42,0.04) 100%)',
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
